@@ -122,7 +122,8 @@ const requestErrorSink: { report: (url: string, error: unknown) => void } = {
   report: () => {},
 };
 
-provideRequestContext(() => ({
+// 同一组件内 inject 读不到自身 provide，返回值需显式传给 useResolvedUrl
+const requestContext = provideRequestContext(() => ({
   loadFile: props.loadFile,
   requestInit: props.requestInit,
   requestHandler: props.requestHandler,
@@ -189,7 +190,7 @@ const currentFile = computed(() => normalizedFiles.value[props.currentIndex]);
 let reportBlobError: (error: unknown) => void = () => {};
 
 // 命中 shouldFetchAsBlob 时，把 file.url 转成 blob: URL 喂给 src 类 renderer
-const resolvedUrl = useResolvedUrl(currentFile, (error) => reportBlobError(error));
+const resolvedUrl = useResolvedUrl(currentFile, (error) => reportBlobError(error), requestContext);
 
 // 事件通道：渲染器上报口 + 顶层聚合（补 file/index、代次校验、去重）
 const previewEvents = providePreviewEvents(

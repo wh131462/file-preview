@@ -58,7 +58,16 @@ function defaultContext(): RequestContextValue {
   return { fetcher: (url, init) => fetch(url, init) };
 }
 
-export function useRequestContext(): ComputedRef<RequestContextValue> {
+/**
+ * 获取请求上下文。
+ *
+ * Vue 的 `inject` 只读取父级 provides，同组件内先 `provide` 再 `inject` 拿不到自身值；
+ * 因此组件内如需使用自己 provide 的上下文，必须通过 `context` 显式传入。
+ */
+export function useRequestContext(
+  context?: ComputedRef<RequestContextValue>,
+): ComputedRef<RequestContextValue> {
+  if (context) return context;
   const injected = inject<ComputedRef<RequestContextValue> | undefined>(REQUEST_KEY, undefined);
   if (injected) return injected;
   return computed(() => defaultContext());
@@ -96,8 +105,10 @@ export function warnDeprecatedRequestProps(
 export function useResolvedUrl(
   file: Ref<PreviewFile | undefined>,
   onError?: (error: unknown) => void,
+  context?: ComputedRef<RequestContextValue>,
 ): ComputedRef<string> {
-  const ctx = useRequestContext();
+  // FilePreviewContent 在同组件内 provide 请求上下文，自身 inject 读不到，需显式传入
+  const ctx = useRequestContext(context);
   const blobUrlRef = ref<string>('');
   let createdBlobUrl: string | null = null;
 

@@ -69,3 +69,24 @@ test('applies custom translations and interpolates parameters', () => {
   assert.equal(translate('common.unsupported_preview', { type: 'binary' }), 'Cannot preview binary');
   assert.equal(translate('common.loading'), 'Loading');
 });
+
+test('docx theme falls back to black text on the white page', () => {
+  const style = core.docxThemeToCssVars({});
+  assert.equal(style.color, '#000000');
+  assert.equal(style['--docx-color'], '#000000');
+
+  const themed = core.docxThemeToCssVars({ color: '#123456' });
+  assert.equal(themed.color, '#123456');
+  assert.equal(themed['--docx-color'], '#123456');
+
+  // 白底页面上，接近白色的文字必须收敛为黑色
+  const white = core.docxThemeToCssVars({
+    color: '#ffffff',
+    titleColor: '#fafafa',
+    linkColor: '#eeeeee',
+  });
+  assert.equal(white.color, '#000000');
+  assert.equal(white['--docx-color'], '#000000');
+  assert.equal(white['--docx-title-color'], '#000000');
+  assert.equal(white['--docx-link'], '#000000');
+});

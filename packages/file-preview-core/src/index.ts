@@ -177,3 +177,50 @@ export type {
 
 // 导出耗时图片格式的 Worker 解码能力
 export { shouldUseWorker, decodeInWorker } from './workers/workerClient';
+
+// 导出渲染器事件桥（订阅 / attach / 原生实例逃生舱）
+export {
+  createRendererBridge,
+  createNoopRendererBridge,
+} from './renderer-bridge/bridge';
+export type {
+  BridgeSink,
+  RendererBridgeOptions,
+  RendererBridge,
+} from './renderer-bridge/bridge';
+export {
+  createRendererEventHub,
+  createNoopRendererEventHub,
+} from './renderer-bridge/hub';
+export type {
+  RendererEventHub,
+  RendererEventHubContext,
+  RendererEventHubOptions,
+} from './renderer-bridge/hub';
+export type {
+  RendererId,
+  RendererEvent,
+  RendererEventSource,
+  NativeInstanceChange,
+  SubscribeOptions,
+  AttachContext,
+  RendererBridgeSpec,
+  RendererAttachHook,
+  RendererHooks,
+  RendererProps,
+  RendererController,
+  XlsxSheetState,
+  XlsxController,
+  PreviewRendererAccessor,
+} from './renderer-bridge/types';
+
+// 导出文件类型到渲染器标识的映射
+export { getRendererId } from './utils/rendererId';
+
+// 导出电子表格 sheet 纯函数
+export {
+  getSheetNames,
+  resolveSheetIndex,
+  buildSheetState,
+} from './utils/spreadsheetSheets';
+export type { NamedSheet } from './utils/spreadsheetSheets';

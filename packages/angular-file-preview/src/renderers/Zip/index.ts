@@ -26,6 +26,7 @@ import { LocaleService, getFallbackTranslator } from '../../di/locale.service';
 import { RequestService } from '../../di/request.service';
 import { PreviewEventsService } from '../../di/preview-events.service';
 import { FilePreviewContent } from '../../file-preview-content';
+import { RendererBridgeService } from '../../di/renderer-bridge.service';
 import { ResizableSplit } from '../../components/resizable-split';
 import { RendererError } from '../RendererError';
 import { ToolbarEventEmitter } from '../base.types';
@@ -140,6 +141,7 @@ function ensureZipTipStyles(): void {
           } @else {
             <div class="afp-flex-1 afp-min-h-0 afp-overflow-hidden afp-flex afp-relative afp-z-0">
               <FilePreviewContent
+                #innerContent
                 mode="embed"
                 [files]="previewFiles()"
                 [currentIndex]="0"
@@ -163,6 +165,24 @@ export class ZipRenderer implements RendererHandle {
   private readonly events = inject(PreviewEventsService, { optional: true });
   protected readonly t = this.locale?.translate ?? getFallbackTranslator();
   private readonly splitRef = viewChild(ResizableSplit);
+  private readonly innerContent = viewChild(FilePreviewContent);
+  private readonly rendererBridge = inject(RendererBridgeService, { optional: true });
+  /** 外层 ZIP 渲染器也注册桥：宿主可读 zip 状态，内层事件经 forward 透传 */
+  private readonly bridge = this.rendererBridge?.createBridge({
+    id: 'zip' as const,
+    getState: () => {
+      const stats = this.totalStats();
+      return {
+        files: stats?.files ?? 0,
+        dirs: stats?.dirs ?? 0,
+        size: stats?.size ?? 0,
+        selectedPath: this.selected()?.path ?? null,
+      };
+    },
+    attach: () => {},
+    destroyNative: () => {},
+  });
+  private stopInnerRendererEvents: (() => void) | null = null;
 
   readonly zip = signal<JSZip | null>(null);
   readonly tree = signal<ZipTreeNode | null>(null);
@@ -214,7 +234,25 @@ export class ZipRenderer implements RendererHandle {
       untracked(() => this.syncTip(tip));
     });
 
+    // 嵌套预览的事件透传：带 path 转发到外层 Hub
+    effect(() => {
+      const inner = this.innerContent();
+      const sel = this.selected();
+      untracked(() => {
+        this.stopInnerRendererEvents?.();
+        this.stopInnerRendererEvents = null;
+        if (!inner || !sel || !this.rendererBridge) return;
+        const path = sel.path.split('/').filter(Boolean);
+        this.stopInnerRendererEvents = inner.onAny((event) => {
+          this.rendererBridge?.forward(path.length > 0 ? { ...event, path } : event);
+        });
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => {
+      this.bridge?.dispose();
+      this.stopInnerRendererEvents?.();
+      this.stopInnerRendererEvents = null;
       this.revokeCurrent();
       this.syncTip(null);
     });

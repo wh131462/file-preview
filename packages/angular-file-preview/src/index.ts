@@ -44,6 +44,20 @@ export type {
   PreviewErrorPayload,
   PreviewRenderedPayload,
   PreviewReporter,
+  RendererId,
+  RendererEvent,
+  RendererEventSource,
+  NativeInstanceChange,
+  SubscribeOptions,
+  AttachContext,
+  RendererBridgeSpec,
+  RendererAttachHook,
+  RendererHooks,
+  RendererProps,
+  RendererController,
+  XlsxSheetState,
+  XlsxController,
+  PreviewRendererAccessor,
 } from './fp-core';
 
 export { LocaleService } from './di/locale.service';

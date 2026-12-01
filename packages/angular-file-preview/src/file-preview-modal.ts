@@ -8,6 +8,7 @@ import {
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 import type {
   CustomRendererEventPayload,
@@ -23,6 +24,10 @@ import type {
   RequestInitFactory,
   ShouldFetchAsBlob,
   Theme,
+  RendererController,
+  RendererEvent,
+  RendererHooks,
+  RendererProps,
 } from './fp-core';
 import type { CustomRenderer } from './types';
 import { FilePreviewContent } from './file-preview-content';
@@ -43,6 +48,7 @@ import { createSystemDarkSignal, resolveTheme } from './di/theme-mode';
         >
           <div class="afp-relative afp-w-full afp-h-full" (click)="$event.stopPropagation()">
             <FilePreviewContent
+              #content
               mode="modal"
               [files]="files()"
               [currentIndex]="currentIndex()"
@@ -61,11 +67,14 @@ import { createSystemDarkSignal, resolveTheme } from './di/theme-mode';
               [showNavigation]="showNavigation()"
               [loopNavigation]="loopNavigation()"
               [emptyHint]="emptyHint()"
+              [rendererProps]="rendererProps()"
+              [rendererHooks]="rendererHooks()"
               (close)="close.emit()"
               (navigate)="navigate.emit($event)"
               (customEvent)="customEvent.emit($event)"
               (error)="error.emit($event)"
               (rendered)="rendered.emit($event)"
+              (rendererEvent)="rendererEvent.emit($event)"
             />
           </div>
         </div>
@@ -100,6 +109,10 @@ export class FilePreviewModal {
   loopNavigation = input(false);
   /** 空内容提示策略，默认 'auto'（文本类空白、结构化类型提示） */
   emptyHint = input<EmptyHintMode>('auto');
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps = input<RendererProps | undefined>(undefined);
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks = input<RendererHooks | undefined>(undefined);
 
   close = output<void>();
   navigate = output<number>();
@@ -108,6 +121,10 @@ export class FilePreviewModal {
   error = output<PreviewErrorPayload>();
   /** 首屏内容可交互事件：每次加载最多触发一次 */
   rendered = output<PreviewRenderedPayload>();
+  /** 渲染器事件出口（事件名约定 `${rendererId}:${name}`） */
+  rendererEvent = output<RendererEvent>();
+
+  private readonly content = viewChild(FilePreviewContent);
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
@@ -156,4 +173,23 @@ export class FilePreviewModal {
     document.body.style.paddingRight = this.originalPaddingRight;
     this.locked = false;
   }
+
+  // ── 渲染器访问接口：转发给内部 Content，供宿主 @ViewChild 使用 ──
+  on = <P = unknown>(type: string, callback: (event: RendererEvent<P>) => void, options?: { replay?: boolean; throttle?: number }) =>
+    this.content()?.on(type, callback, options) ?? (() => {});
+
+  onAny = <P = unknown>(callback: (event: RendererEvent<P>) => void, options?: { replay?: boolean; throttle?: number }) =>
+    this.content()?.onAny(callback, options) ?? (() => {});
+
+  getRendererId = () => this.content()?.getRendererId() ?? null;
+
+  getState = <T = unknown>(): Readonly<T> | null => this.content()?.getState<T>() ?? null;
+
+  getNativeInstance = <T = unknown>(): T | null => this.content()?.getNativeInstance<T>() ?? null;
+
+  onNativeInstanceChange = (callback: (change: { renderer: string; generation: number }) => void) =>
+    this.content()?.onNativeInstanceChange(callback) ?? (() => {});
+
+  getController = <T extends RendererController = RendererController>(): T | null =>
+    this.content()?.getController<T>() ?? null;
 }

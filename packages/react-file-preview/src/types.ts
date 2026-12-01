@@ -17,6 +17,8 @@ export type {
 
 import type {
   PreviewFile,
+  RendererBridge,
+  RendererBridgeSpec,
   Locale,
   Translator,
 } from '@eternalheart/file-preview-core';
@@ -39,6 +41,11 @@ export interface CustomRendererContext {
   t: Translator;
   theme: 'dark' | 'light';
   locale: Locale;
+  /**
+   * 可选：把自定义渲染器接入统一的渲染器事件桥。
+   * 注册后宿主的 `on` / `getState` / `getNativeInstance` / `getController` 对该渲染器生效。
+   */
+  registerBridge?: (spec: RendererBridgeSpec<unknown>) => RendererBridge<unknown> | null;
 }
 
 // 自定义渲染器类型

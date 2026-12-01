@@ -30,6 +30,11 @@ import {
   type FileLoader,
   type PreviewErrorPayload,
   type PreviewRenderedPayload,
+  type RendererController,
+  type RendererEvent,
+  type RendererHooks,
+  type RendererProps,
+  getRendererId,
 } from './fp-core';
 import type { CustomRenderer, CustomRendererContext } from './types';
 import type { RendererHandle } from './renderers/base.types';
@@ -38,6 +43,7 @@ import { LocaleService } from './di/locale.service';
 import { ThemeService } from './di/theme.service';
 import { RequestService, needsBlobUrl } from './di/request.service';
 import { PreviewEventsService } from './di/preview-events.service';
+import { RendererBridgeService } from './di/renderer-bridge.service';
 import { createSystemDarkSignal, resolveTheme } from './di/theme-mode';
 import { BUILTIN_RENDERERS } from './renderers/registry';
 import type { RendererLoader } from './renderers/lazy';
@@ -69,7 +75,7 @@ function warnDeprecatedRequestProps(
   selector: 'FilePreviewContent, afp-file-preview-content',
   standalone: true,
   imports: [FilePreviewToolbar, NavArrows, RendererOutlet, UnsupportedRenderer, RendererLoading],
-  providers: [LocaleService, ThemeService, RequestService, PreviewEventsService],
+  providers: [LocaleService, ThemeService, RequestService, PreviewEventsService, RendererBridgeService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'afp-block afp-w-full afp-h-full' },
   template: `
@@ -174,6 +180,10 @@ export class FilePreviewContent {
    * - 'never'：一律保持空白
    */
   emptyHint = input<EmptyHintMode>('auto');
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps = input<RendererProps | undefined>(undefined);
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks = input<RendererHooks | undefined>(undefined);
 
   navigate = output<number>();
   close = output<void>();
@@ -182,6 +192,8 @@ export class FilePreviewContent {
   error = output<PreviewErrorPayload>();
   /** 首屏内容可交互事件：每次加载最多触发一次，payload 含 file/index/fileType/耗时 */
   rendered = output<PreviewRenderedPayload>();
+  /** 渲染器事件出口（事件名约定 `${rendererId}:${name}`） */
+  rendererEvent = output<RendererEvent>();
 
   protected readonly maxZipDepth = MAX_ZIP_NESTING_DEPTH;
 
@@ -189,6 +201,7 @@ export class FilePreviewContent {
   private readonly themeService = inject(ThemeService);
   private readonly requestService = inject(RequestService);
   private readonly events = inject(PreviewEventsService);
+  private readonly rendererBridge = inject(RendererBridgeService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly root = viewChild<ElementRef<HTMLDivElement>>('rootRef');
@@ -235,6 +248,7 @@ export class FilePreviewContent {
     t: this.t(),
     theme: this.resolvedTheme(),
     locale: this.locale() ?? 'en-US',
+    registerBridge: (spec) => this.rendererBridge.createBridge(spec),
   }));
 
   readonly customRendererCmp = computed(() => {
@@ -264,12 +278,15 @@ export class FilePreviewContent {
     const config = this.builtinConfig();
     const file = this.currentFile();
     if (!config || !file) return {};
-    return config.getProps({
+    const base = config.getProps({
       resolvedUrl: this.resolvedUrl(),
       zipNestingDepth: this.zipNestingDepth(),
       currentFile: file,
       emptyHint: this.emptyHint(),
     });
+    // 宿主受控参数按渲染器合并；xls 与 xlsx 共用同一个渲染器 id
+    const extra = this.rendererProps()?.[getRendererId(this.fileType())];
+    return extra ? { ...base, ...extra } : base;
   });
 
   readonly toolGroups = computed(() => {
@@ -282,6 +299,17 @@ export class FilePreviewContent {
   });
 
   constructor() {
+    // 渲染器事件桥：宿主上下文惰性读取，Hub 随文件/索引变化刷新
+    this.rendererBridge.configure({
+      getFile: () => this.currentFile() ?? null,
+      getHooks: () => this.rendererHooks(),
+    });
+    effect(() => {
+      this.rendererBridge.configureContext(this.currentFile() ?? null, this.currentIndex());
+    });
+    this.rendererBridge.onAny((event) => this.rendererEvent.emit(event));
+    this.destroyRef.onDestroy(() => this.rendererBridge.dispose());
+
     // 事件通道：先注册派发出口与上下文（effect 异步调度，需早于请求/渲染失败路径）
     this.events.setListener((payload) => this.error.emit(payload));
     this.events.setRenderedListener((payload) => this.rendered.emit(payload));
@@ -352,6 +380,34 @@ export class FilePreviewContent {
       }
     });
   }
+
+  // ── 宿主可见的渲染器访问接口（配合 @ViewChild 使用）──
+  on = <P = unknown>(
+    type: string,
+    callback: (event: RendererEvent<P>) => void,
+    options?: { replay?: boolean; throttle?: number },
+  ): (() => void) => this.rendererBridge.on(type, callback, options);
+
+  onAny = <P = unknown>(
+    callback: (event: RendererEvent<P>) => void,
+    options?: { replay?: boolean; throttle?: number },
+  ): (() => void) => this.rendererBridge.onAny(callback, options);
+
+  getRendererId = () => this.rendererBridge.getRendererId();
+
+  getState = <T = unknown>(): Readonly<T> | null => this.rendererBridge.getState<T>();
+
+  getNativeInstance = <T = unknown>(): T | null => this.rendererBridge.getNativeInstance<T>();
+
+  onNativeInstanceChange = (
+    callback: (change: { renderer: string; generation: number }) => void,
+  ): (() => void) =>
+    this.rendererBridge.onNativeInstanceChange(
+      callback as Parameters<RendererBridgeService['onNativeInstanceChange']>[0],
+    );
+
+  getController = <T extends RendererController = RendererController>(): T | null =>
+    this.rendererBridge.getController<T>();
 
   onRendererHandle(handle: RendererHandle | null): void {
     this.cleanupSubscription();

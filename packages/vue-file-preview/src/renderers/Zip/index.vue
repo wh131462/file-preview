@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PreviewError } from '@eternalheart/file-preview-core';
-import type { PreviewErrorPayload } from '@eternalheart/file-preview-core';
+import type { PreviewErrorPayload, RendererEvent } from '@eternalheart/file-preview-core';
 import { ref, computed, watch, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import type JSZip from 'jszip';
 import {
@@ -16,6 +16,7 @@ import TreeItem from './TreeItem.vue';
 import { useTranslator } from '../../composables/useTranslator';
 import { useFetcher } from '../../composables/useRequest';
 import { usePreviewEvents } from '../../composables/usePreviewEvents';
+import { useRendererBridge, useRendererEventForwarder } from '../../composables/useRendererBridge';
 import RendererError from '../RendererError.vue';
 import { ToolbarEventEmitter } from '../base.types';
 import type { RendererHandle } from '../base.types';
@@ -128,6 +129,29 @@ const totalStats = computed<ZipToolbarStats | null>(() => {
 // 通知工具栏变化
 watch(totalStats, () => emitter.notify());
 
+/** 外层 ZIP 渲染器也注册桥：宿主可读 zip 状态，内层事件经 forward 透传 */
+interface ZipRendererState {
+  files: number;
+  dirs: number;
+  size: number;
+  selectedPath: string | null;
+}
+
+useRendererBridge<ZipRendererState>({
+  id: 'zip',
+  getState: () => {
+    const stats = totalStats.value;
+    return {
+      files: stats?.files ?? 0,
+      dirs: stats?.dirs ?? 0,
+      size: stats?.size ?? 0,
+      selectedPath: selected.value?.path ?? null,
+    };
+  },
+  attach: () => {},
+  destroyNative: () => {},
+});
+
 // 工具栏配置（对齐 React：返回空数组，不显示统计信息）
 const getToolbarGroups = (): ToolbarGroup[] => [];
 
@@ -173,6 +197,37 @@ const handleSelect = async (node: ZipTreeNode) => {
     if (selectingPath.value === node.path) selectingPath.value = null;
   }
 };
+
+// ── 嵌套预览的事件透传：带 path 转发到外层 Hub ──
+const forwardRendererEvent = useRendererEventForwarder();
+const innerContentRef = ref<{
+  onAny: (callback: (event: RendererEvent) => void) => () => void;
+} | null>(null);
+let stopInnerRendererEvents: (() => void) | null = null;
+
+const subscribeInnerRendererEvents = () => {
+  stopInnerRendererEvents?.();
+  stopInnerRendererEvents = null;
+  const inner = innerContentRef.value;
+  if (!inner) return;
+  const path = selected.value?.path.split('/').filter(Boolean) ?? [];
+  stopInnerRendererEvents = inner.onAny((event) => {
+    forwardRendererEvent(
+      path.length > 0 ? { ...event, path } : event,
+    );
+  });
+};
+
+watch(
+  [innerContentRef, () => selected.value?.path],
+  () => subscribeInnerRendererEvents(),
+  { flush: 'post' },
+);
+
+onBeforeUnmount(() => {
+  stopInnerRendererEvents?.();
+  stopInnerRendererEvents = null;
+});
 
 /** 为嵌入的 FilePreviewContent 构建 files 数组 */
 const previewFiles = computed(() => {
@@ -236,6 +291,7 @@ const previewFiles = computed(() => {
           <template v-else>
             <div class="vfp-flex-1 vfp-min-h-0 vfp-overflow-hidden vfp-flex vfp-relative vfp-z-0">
               <LazyFilePreviewContent
+                ref="innerContentRef"
                 mode="embed"
                 :files="previewFiles"
                 :current-index="0"

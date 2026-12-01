@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { PreviewFileInput, CustomRenderer } from './types';
 import { FilePreviewContent } from './FilePreviewContent';
 import type { PreviewErrorHandler } from './FilePreviewContent';
 import { useThemeMode } from './hooks';
-import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
+import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
+import { createAccessorProxy } from './RendererBridgeContext';
 
 interface FilePreviewModalProps {
   files: PreviewFileInput[];
@@ -47,9 +48,15 @@ interface FilePreviewModalProps {
   onError?: PreviewErrorHandler;
   /** 首屏内容可交互回调：每次加载最多触发一次，payload 含 file/index/fileType/耗时 */
   onRendered?: (payload: PreviewRenderedPayload) => void;
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps?: RendererProps;
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks?: RendererHooks;
+  /** 渲染器事件出口 */
+  onRendererEvent?: (event: RendererEvent) => void;
 }
 
-export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
+export const FilePreviewModal = forwardRef<PreviewRendererAccessor, FilePreviewModalProps>(({
   files,
   currentIndex,
   isOpen,
@@ -73,8 +80,16 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   emptyHint,
   onError,
   onRendered,
-}) => {
+  rendererProps,
+  rendererHooks,
+  onRendererEvent,
+}, ref) => {
   const resolvedTheme = useThemeMode(theme);
+
+  // 渲染器访问接口转发：ref 用法与 Content 一致
+  const contentRef = useRef<PreviewRendererAccessor | null>(null);
+  const accessorProxy = useMemo(() => createAccessorProxy(() => contentRef.current), []);
+  useImperativeHandle(ref, () => accessorProxy, [accessorProxy]);
 
   // 锁定 body 滚动
   useEffect(() => {
@@ -110,6 +125,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <FilePreviewContent
+            ref={contentRef}
             mode="modal"
             files={files}
             currentIndex={currentIndex}
@@ -127,7 +143,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             shouldFetchAsBlob={shouldFetchAsBlob}
             onDownload={onDownload}
             onError={onError}
-          onRendered={onRendered}
+            onRendered={onRendered}
+            rendererProps={rendererProps}
+            rendererHooks={rendererHooks}
+            onRendererEvent={onRendererEvent}
             showClose={showClose}
             showDownload={showDownload}
             showNavigation={showNavigation}
@@ -140,4 +159,4 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   );
 
   return createPortal(modalContent, document.body);
-};
+});

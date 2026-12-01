@@ -13,12 +13,29 @@ export type {
   ShouldFetchAsBlob,
   FileContent,
   FileLoader,
+  RendererId,
+  RendererEvent,
+  RendererEventSource,
+  NativeInstanceChange,
+  SubscribeOptions,
+  RendererHooks,
+  AttachContext,
+  RendererBridgeSpec,
+  RendererAttachHook,
+  RendererBridge,
+  RendererProps,
+  RendererController,
+  XlsxSheetState,
+  XlsxController,
+  PreviewRendererAccessor,
 } from '@eternalheart/file-preview-core';
 
 import type {
   PreviewFile,
   Locale,
   Translator,
+  RendererBridge,
+  RendererBridgeSpec,
 } from '@eternalheart/file-preview-core';
 import type { Component, VNode } from 'vue';
 import type { ToolbarGroup } from './renderers/toolbar.types';
@@ -43,6 +60,11 @@ export interface CustomRendererContext {
   t: Translator;
   theme: 'dark' | 'light';
   locale: Locale;
+  /**
+   * 可选：把自定义渲染器接入统一的渲染器事件桥。
+   * 注册后宿主的 `on` / `getState` / `getNativeInstance` / `getController` 对该渲染器生效。
+   */
+  registerBridge?: (spec: RendererBridgeSpec<unknown>) => RendererBridge<unknown> | null;
 }
 
 /**

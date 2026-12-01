@@ -13,6 +13,7 @@ import {
 import { useTranslator } from '../../composables/useTranslator';
 import { useFetcher } from '../../composables/useRequest';
 import { usePreviewEvents } from '../../composables/usePreviewEvents';
+import { useRendererBridge } from '../../composables/useRendererBridge';
 import RendererError from '../RendererError.vue';
 
 const props = defineProps<{
@@ -32,6 +33,16 @@ let resizeObserver: ResizeObserver | null = null;
 let resizeTimeout: number | null = null;
 let lastDimensions = { width: 0, height: 0 };
 
+// 单 sheet 表格：不提供控制器，但保留原生实例与销毁能力
+const bridge = useRendererBridge<Record<string, never>>({
+  id: 'csv',
+  getState: () => ({}),
+  attach: () => {},
+  destroyNative: () => {
+    if (containerRef.value) containerRef.value.innerHTML = '';
+  },
+});
+
 const calculateDimensions = () => {
   if (!containerRef.value) return { width: 800, height: 600 };
   const rawWidth = containerRef.value.clientWidth;
@@ -43,6 +54,9 @@ const calculateDimensions = () => {
 
 const mountSpreadsheet = () => {
   if (!containerRef.value || !sheetData) return;
+
+  // 先销毁上一代控件（会清空容器），再创建新实例，避免 destroyNative 清掉新控件
+  bridge.releaseNative();
 
   containerRef.value.innerHTML = '';
 
@@ -71,6 +85,7 @@ const mountSpreadsheet = () => {
   });
 
   s.loadData(sheetData as unknown as Record<string, unknown>);
+  bridge.setNative(s, containerRef.value);
 };
 
 const loadCsv = async () => {

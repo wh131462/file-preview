@@ -1,8 +1,10 @@
+import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import { PreviewFileInput, CustomRenderer } from './types';
 import { FilePreviewContent } from './FilePreviewContent';
 import type { PreviewErrorHandler } from './FilePreviewContent';
 import { useThemeMode } from './hooks';
-import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
+import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
+import { createAccessorProxy } from './RendererBridgeContext';
 
 interface FilePreviewEmbedProps {
   files: PreviewFileInput[];
@@ -51,9 +53,15 @@ interface FilePreviewEmbedProps {
   onError?: PreviewErrorHandler;
   /** 首屏内容可交互回调：每次加载最多触发一次，payload 含 file/index/fileType/耗时 */
   onRendered?: (payload: PreviewRenderedPayload) => void;
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps?: RendererProps;
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks?: RendererHooks;
+  /** 渲染器事件出口 */
+  onRendererEvent?: (event: RendererEvent) => void;
 }
 
-export const FilePreviewEmbed: React.FC<FilePreviewEmbedProps> = ({
+export const FilePreviewEmbed = forwardRef<PreviewRendererAccessor, FilePreviewEmbedProps>(({
   files,
   currentIndex = 0,
   onNavigate,
@@ -80,8 +88,16 @@ export const FilePreviewEmbed: React.FC<FilePreviewEmbedProps> = ({
   emptyHint,
   onError,
   onRendered,
-}) => {
+  rendererProps,
+  rendererHooks,
+  onRendererEvent,
+}, ref) => {
   const resolvedTheme = useThemeMode(theme);
+
+  // 渲染器访问接口转发：ref 用法与 Content 一致
+  const contentRef = useRef<PreviewRendererAccessor | null>(null);
+  const accessorProxy = useMemo(() => createAccessorProxy(() => contentRef.current), []);
+  useImperativeHandle(ref, () => accessorProxy, [accessorProxy]);
 
   return (
     <div
@@ -91,6 +107,7 @@ export const FilePreviewEmbed: React.FC<FilePreviewEmbedProps> = ({
     >
       <div className="rfp-relative rfp-w-full rfp-h-full rfp-overflow-hidden rfp-bg-surface-overlay">
         <FilePreviewContent
+          ref={contentRef}
           mode="embed"
           files={files}
           currentIndex={currentIndex}
@@ -114,8 +131,11 @@ export const FilePreviewEmbed: React.FC<FilePreviewEmbedProps> = ({
           showNavigation={showNavigation}
           loopNavigation={loopNavigation}
           emptyHint={emptyHint}
+          rendererProps={rendererProps}
+          rendererHooks={rendererHooks}
+          onRendererEvent={onRendererEvent}
         />
       </div>
     </div>
   );
-};
+});

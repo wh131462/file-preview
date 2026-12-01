@@ -30,6 +30,20 @@ export type {
   ShouldFetchAsBlob,
   FileContent,
   FileLoader,
+  RendererId,
+  RendererEvent,
+  RendererEventSource,
+  NativeInstanceChange,
+  SubscribeOptions,
+  RendererHooks,
+  AttachContext,
+  RendererBridgeSpec,
+  RendererAttachHook,
+  RendererProps,
+  RendererController,
+  XlsxSheetState,
+  XlsxController,
+  PreviewRendererAccessor,
 } from './types';
 
 // 导出工具函数和常量

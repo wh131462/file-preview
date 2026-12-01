@@ -14,6 +14,8 @@ import type {
   FileLoader,
   Locale,
   Translator,
+  RendererBridge,
+  RendererBridgeSpec,
 } from './fp-core';
 import type { Type } from '@angular/core';
 import type { LucideIconData } from 'lucide-angular';
@@ -47,6 +49,11 @@ export interface CustomRendererContext {
   t: Translator;
   theme: 'dark' | 'light';
   locale: Locale;
+  /**
+   * 可选：把自定义渲染器接入统一的渲染器事件桥。
+   * 注册后宿主的 `on` / `getState` / `getNativeInstance` / `getController` 对该渲染器生效。
+   */
+  registerBridge?: (spec: RendererBridgeSpec<unknown>) => RendererBridge<unknown> | null;
 }
 
 export interface CustomRenderer {

@@ -1,4 +1,12 @@
-import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useEffect,
+  useImperativeHandle,
+} from 'react';
 import { getFileType, createFetcher, createTranslator, resolveShowClose, resolveConsumableUrl, isInlineResourceUrl, type EmptyHintMode, type Locale, type Messages, type Translator, type Theme, downloadFileWithFetcher, type FileLoader } from '@eternalheart/file-preview-core';
 import { LocaleProvider, useLocale, useTranslator } from './i18n/LocaleContext';
 import { ThemeProvider } from './ThemeContext';
@@ -9,6 +17,24 @@ import { RequestProvider, useResolvedUrl } from './RequestContext';
 import { usePreviewEventsChannel, PreviewEventsProvider } from './PreviewEventsContext';
 import type { RendererHandle } from './renderers/base.types';
 import type { ToolbarGroup } from './renderers/toolbar.types';
+import {
+  createRendererEventHub,
+  createRendererBridge,
+  getRendererId,
+  type PreviewRendererAccessor,
+  type RendererController,
+  type RendererEvent,
+  type RendererBridge,
+  type RendererBridgeSpec,
+  type RendererHooks,
+  type RendererProps,
+} from '@eternalheart/file-preview-core';
+import {
+  RendererBridgeProvider,
+  createAccessorProxy,
+  isRendererBridgeDev,
+  type RendererBridgeContextValue,
+} from './RendererBridgeContext';
 import { UnsupportedRenderer } from './renderers/Unsupported';
 import { RendererLoading } from './renderers/RendererLoading';
 import {
@@ -93,9 +119,18 @@ export interface FilePreviewContentProps {
    * - 'never'：一律保持空白
    */
   emptyHint?: EmptyHintMode;
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps?: RendererProps;
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks?: RendererHooks;
+  /** 渲染器事件出口（与 ref 上的 `on` / `onAny` 等价） */
+  onRendererEvent?: (event: RendererEvent) => void;
 }
 
-export const FilePreviewContent: React.FC<FilePreviewContentProps> = (props) => {
+export const FilePreviewContent = forwardRef<
+  PreviewRendererAccessor,
+  FilePreviewContentProps
+>((props, ref) => {
   const { loadFile, requestInit, requestHandler, shouldFetchAsBlob } = props;
   // 请求层错误出口：RequestProvider 在上层创建 fetcher，Inner 负责绑定事件通道
   const requestErrorRef = useRef<((url: string, error: unknown) => void) | null>(null);
@@ -107,6 +142,14 @@ export const FilePreviewContent: React.FC<FilePreviewContentProps> = (props) => 
     warnDeprecatedRequestProps({ requestInit, requestHandler, shouldFetchAsBlob });
   }, [requestInit, requestHandler, shouldFetchAsBlob]);
 
+  // 渲染器 accessor 由 Inner 创建；外层只做转发，保证句柄稳定
+  const accessorRef = useRef<PreviewRendererAccessor | null>(null);
+  const accessorProxy = useMemo(
+    () => createAccessorProxy(() => accessorRef.current),
+    [],
+  );
+  useImperativeHandle(ref, () => accessorProxy, [accessorProxy]);
+
   return (
     <RequestProvider
       loadFile={loadFile}
@@ -115,14 +158,20 @@ export const FilePreviewContent: React.FC<FilePreviewContentProps> = (props) => 
       shouldFetchAsBlob={shouldFetchAsBlob}
       onRequestError={handleRequestError}
     >
-      <FilePreviewContentInner {...props} requestErrorRef={requestErrorRef} />
+      <FilePreviewContentInner
+        {...props}
+        requestErrorRef={requestErrorRef}
+        accessorRef={accessorRef}
+      />
     </RequestProvider>
   );
-};
+});
 
 interface FilePreviewContentInnerProps extends FilePreviewContentProps {
   /** 请求层错误出口，绑定到事件通道 */
   requestErrorRef?: React.MutableRefObject<((url: string, error: unknown) => void) | null>;
+  /** 渲染器 accessor 出口，供外层 forwardRef 转发 */
+  accessorRef?: React.MutableRefObject<PreviewRendererAccessor | null>;
 }
 
 const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
@@ -142,6 +191,10 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
   onError,
   onRendered,
   requestErrorRef,
+  accessorRef,
+  rendererProps,
+  rendererHooks,
+  onRendererEvent,
   showClose,
   showDownload = true,
   showNavigation = true,
@@ -170,6 +223,79 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
     reportBlobErrorRef.current?.(error);
   }, []);
   const resolvedUrl = useResolvedUrl(currentFile, handleBlobError);
+
+  // ── 渲染器事件桥：Content 级 Hub，跨文件切换与渲染器重建存活 ──
+  const rendererHub = useMemo(
+    () => createRendererEventHub({ dev: isRendererBridgeDev() }),
+    [],
+  );
+  const currentFileRef = useRef(currentFile);
+  currentFileRef.current = currentFile;
+  const rendererHooksRef = useRef(rendererHooks);
+  rendererHooksRef.current = rendererHooks;
+
+  useEffect(() => {
+    rendererHub.configure({ file: currentFile ?? null, index: currentIndex });
+  }, [rendererHub, currentFile, currentIndex]);
+
+  // StrictMode 会 mount→cleanup→mount：延后一拍再释放，避免把仍在使用的 Hub 销毁。
+  // 真实卸载时 mountCount 归零，定时器再 dispose。
+  const hubMountCountRef = useRef(0);
+  useEffect(() => {
+    hubMountCountRef.current += 1;
+    return () => {
+      hubMountCountRef.current -= 1;
+      if (hubMountCountRef.current > 0) return;
+      setTimeout(() => {
+        if (hubMountCountRef.current === 0) rendererHub.dispose();
+      }, 0);
+    };
+  }, [rendererHub]);
+
+  const bridgeContextValue = useMemo<RendererBridgeContextValue>(
+    () => ({
+      createBridge: <S,>(spec: RendererBridgeSpec<S>) =>
+        createRendererBridge(spec, {
+          sink: rendererHub,
+          getFile: () => currentFileRef.current ?? null,
+          getHostAttach: () => rendererHooksRef.current?.[spec.id]?.attach,
+          allocateGeneration: () => rendererHub.allocateGeneration(),
+        }),
+      connect: (bridge) => rendererHub.connect(bridge),
+      forward: (event) => rendererHub.forward(event),
+    }),
+    [rendererHub],
+  );
+
+  const rendererAccessor = useMemo<PreviewRendererAccessor>(
+    () => ({
+      on: rendererHub.on,
+      onAny: rendererHub.onAny,
+      getRendererId: () => rendererHub.getBridge()?.renderer ?? null,
+      getState: rendererHub.getState,
+      getNativeInstance: rendererHub.getNativeInstance,
+      onNativeInstanceChange: rendererHub.onNativeInstanceChange,
+      getController: <T extends RendererController = RendererController>() =>
+        rendererHub.getController() as T | null,
+    }),
+    [rendererHub],
+  );
+
+  useEffect(() => {
+    if (!accessorRef) return;
+    accessorRef.current = rendererAccessor;
+    return () => {
+      if (accessorRef.current === rendererAccessor) accessorRef.current = null;
+    };
+  }, [accessorRef, rendererAccessor]);
+
+  const hasRendererEventListener = Boolean(onRendererEvent);
+  const onRendererEventRef = useRef(onRendererEvent);
+  onRendererEventRef.current = onRendererEvent;
+  useEffect(() => {
+    if (!hasRendererEventListener) return;
+    return rendererHub.onAny((event) => onRendererEventRef.current?.(event));
+  }, [rendererHub, hasRendererEventListener]);
   // 下载走独立 fetcher：下载失败不属于预览加载失败，不能触发 onError
   const downloadFetcher = useMemo(
     () => createFetcher({ requestInit, requestHandler }),
@@ -335,8 +461,18 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
   );
 
   const customCtx = useMemo<CustomRendererContext>(
-    () => ({ emit: emitCustom, t, theme: resolvedTheme, locale }),
-    [emitCustom, t, resolvedTheme, locale],
+    () => ({
+      emit: emitCustom,
+      t,
+      theme: resolvedTheme,
+      locale,
+      registerBridge: (spec) => {
+        const bridge = bridgeContextValue.createBridge(spec);
+        bridgeContextValue.connect(bridge as unknown as RendererBridge<unknown>);
+        return bridge as unknown as RendererBridge<unknown>;
+      },
+    }),
+    [emitCustom, t, resolvedTheme, locale, bridgeContextValue],
   );
 
   const handleDownload = useCallback(async () => {
@@ -415,7 +551,8 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
             className="rfp-isolate rfp-flex-1 rfp-flex rfp-items-center rfp-justify-center rfp-overflow-auto"
           >
             <PreviewEventsProvider value={events}>
-              <FilePreviewRenderer
+              <RendererBridgeProvider value={bridgeContextValue}>
+                <FilePreviewRenderer
                 currentFile={currentFile}
                 customRenderer={customRenderer}
                 customRendererContext={customCtx}
@@ -447,13 +584,18 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
 
                 if (rendererConfig) {
                   const RendererComponent = rendererConfig.component;
-                  const rendererProps = rendererConfig.getProps({
+                  const baseRendererProps = rendererConfig.getProps({
                     resolvedUrl,
                     zipNestingDepth,
                     currentFile,
                     emptyHint,
                   });
-                  return <RendererComponent ref={rendererRef} {...rendererProps} />;
+                  // 宿主受控参数按渲染器合并；xls 与 xlsx 共用同一个渲染器 id
+                  const extraRendererProps = rendererProps?.[getRendererId(fileType)];
+                  const mergedRendererProps = extraRendererProps
+                    ? { ...baseRendererProps, ...extraRendererProps }
+                    : baseRendererProps;
+                  return <RendererComponent ref={rendererRef} {...mergedRendererProps} />;
                 }
 
                 // 未匹配：fallback 到 UnsupportedRenderer
@@ -466,6 +608,7 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
                 );
               })()}
               </FilePreviewRenderer>
+              </RendererBridgeProvider>
             </PreviewEventsProvider>
           </div>
 

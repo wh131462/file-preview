@@ -1,5 +1,24 @@
-import { PreviewError, translateError, type EmptyHintMode } from '@eternalheart/file-preview-core';
-import { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+import {
+  PreviewError,
+  translateError,
+  buildSheetState,
+  getSheetNames,
+  resolveSheetIndex,
+  type EmptyHintMode,
+  type NamedSheet,
+  type RendererEventSource,
+  type XlsxController,
+  type XlsxSheetState,
+} from '@eternalheart/file-preview-core';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  forwardRef,
+  useImperativeHandle,
+} from 'react';
 import ExcelJS from 'exceljs';
 import Spreadsheet from 'x-data-spreadsheet';
 import {
@@ -14,6 +33,7 @@ import {
 import { useTranslator } from '../../i18n/LocaleContext';
 import { useFetcher } from '../../RequestContext';
 import { usePreviewEvents } from '../../PreviewEventsContext';
+import { useRendererBridge } from '../../RendererBridgeContext';
 import { RendererError } from '../RendererError';
 import type { RendererHandle } from '../base.types';
 
@@ -21,6 +41,24 @@ interface XlsxRendererProps {
   url: string;
   /** 保留通用预览参数；空 Excel 始终展示默认工作簿。 */
   emptyHint?: EmptyHintMode;
+  /** 受控的当前 sheet 名（优先于 activeSheetIndex） */
+  activeSheetName?: string;
+  /** 受控的当前 sheet 下标 */
+  activeSheetIndex?: number;
+}
+
+/**
+ * x-data-spreadsheet 未公开活动 sheet API，切换只能通过底部栏完成。
+ * 内部结构集中声明，避免把私有字段散落到业务逻辑里。
+ */
+interface SpreadsheetBottombar {
+  swapFunc: (index: number) => void;
+  clickSwap2: (item: unknown) => void;
+  items: unknown[];
+}
+
+interface SpreadsheetInternals {
+  bottombar: SpreadsheetBottombar | null;
 }
 
 async function loadXlsxWorkbook(data: Uint8Array): Promise<ExcelJS.Workbook> {
@@ -34,15 +72,33 @@ async function loadXlsxWorkbook(data: Uint8Array): Promise<ExcelJS.Workbook> {
   }
 }
 
-export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url }, ref) => {
+export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({
+  url,
+  activeSheetName,
+  activeSheetIndex,
+}, ref) => {
   const t = useTranslator();
   const fetcher = useFetcher();
   const reporter = usePreviewEvents();
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const spreadsheetRef = useRef<Spreadsheet | null>(null);
   const sheetDataRef = useRef<XSheetData[] | null>(null);
+  const sheetListRef = useRef<NamedSheet[]>([]);
+  const sheetStateRef = useRef<XlsxSheetState>({ sheets: [], sheetName: '', sheetIndex: 0 });
+  const pendingTargetRef = useRef<{ name?: string; index?: number } | null>(null);
+  const preservedSheetNameRef = useRef<string | null>(null);
+  const nextSwapSourceRef = useRef<RendererEventSource | null>(null);
+  const applyingFromApiRef = useRef(false);
+  const forceEmitOnNextSwapRef = useRef(false);
+  const silentSwapOnceRef = useRef(false);
+  const emittedInitGenerationRef = useRef(-1);
+  // 受控值用 ref 读取，避免受控参数变化触发整份文件重新加载
+  const controlledRef = useRef({ activeSheetName, activeSheetIndex });
+  controlledRef.current = { activeSheetName, activeSheetIndex };
   const rowLenRef = useRef(100);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const resizeTimeoutRef = useRef<number | null>(null);
@@ -57,40 +113,205 @@ export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url
     return { width, height };
   }, []);
 
-  const mountSpreadsheet = useCallback(() => {
-    if (!containerRef.current || !sheetDataRef.current) return;
+  const getInternals = useCallback(
+    (): SpreadsheetInternals | null =>
+      spreadsheetRef.current as unknown as SpreadsheetInternals | null,
+    [],
+  );
 
-    // 清空容器
-    containerRef.current.innerHTML = '';
-    spreadsheetRef.current = null;
+  const setSheetIndex = useCallback((index: number): boolean => {
+    const next = buildSheetState(sheetListRef.current, index);
+    const previous = sheetStateRef.current;
+    const changed =
+      next.sheetIndex !== previous.sheetIndex || next.sheetName !== previous.sheetName;
+    sheetStateRef.current = next;
+    return changed;
+  }, []);
 
-    const { width, height } = calculateDimensions();
-    const isMobile = width < 640;
+  /** 底部标签切换（用户点击或程序触发的 clickSwap2）统一走这里 */
+  const handleSwapRef = useRef<(index: number) => void>(() => {});
 
-    const s = new Spreadsheet(containerRef.current, {
-      mode: 'read',
-      showToolbar: false,
-      showContextmenu: false,
-      showGrid: true,
-      row: {
-        len: rowLenRef.current,
-        height: 25,
-      },
-      col: {
-        len: 26,
-        width: isMobile ? 80 : 100,
-        indexWidth: isMobile ? 40 : 60,
-        minWidth: isMobile ? 40 : 60,
-      },
-      view: {
-        height: () => height,
-        width: () => width,
-      },
-    });
+  const activateSheet = useCallback(
+    (
+      index: number,
+      source: RendererEventSource,
+      options: { force?: boolean; silent?: boolean } = {},
+    ): boolean => {
+      const bottombar = getInternals()?.bottombar;
+      if (!bottombar) return false;
+      if (index < 0 || index >= bottombar.items.length) return false;
 
-    s.loadData(sheetDataRef.current as unknown as Record<string, unknown>);
-    spreadsheetRef.current = s;
-  }, [calculateDimensions]);
+      nextSwapSourceRef.current = source;
+      forceEmitOnNextSwapRef.current = Boolean(options.force);
+      silentSwapOnceRef.current = Boolean(options.silent);
+      applyingFromApiRef.current = source === 'api';
+      try {
+        bottombar.clickSwap2(bottombar.items[index]);
+      } finally {
+        applyingFromApiRef.current = false;
+        nextSwapSourceRef.current = null;
+        forceEmitOnNextSwapRef.current = false;
+        silentSwapOnceRef.current = false;
+      }
+      return true;
+    },
+    [getInternals],
+  );
+
+  const controllerRef = useRef<XlsxController | null>(null);
+
+  const bridge = useRendererBridge<XlsxSheetState>({
+    id: 'xlsx',
+    getState: () => ({ ...sheetStateRef.current, sheets: [...sheetStateRef.current.sheets] }),
+    attach: (ctx) => {
+      const bottombar = getInternals()?.bottombar;
+      if (!bottombar) return;
+      const original = bottombar.swapFunc;
+      const wrapped = (index: number) => {
+        original(index);
+        handleSwapRef.current(index);
+      };
+      bottombar.swapFunc = wrapped;
+      const restore = () => {
+        if (bottombar.swapFunc === wrapped) bottombar.swapFunc = original;
+      };
+      ctx.signal.addEventListener('abort', restore);
+      return () => {
+        ctx.signal.removeEventListener('abort', restore);
+        restore();
+      };
+    },
+    destroyNative: () => {
+      if (containerRef.current) containerRef.current.innerHTML = '';
+      spreadsheetRef.current = null;
+    },
+    getController: () => controllerRef.current,
+  });
+
+  const emitSheetChange = useCallback(
+    (source: RendererEventSource) => {
+      bridge.emit(
+        'xlsx:sheet-change',
+        { ...sheetStateRef.current, sheets: [...sheetStateRef.current.sheets] },
+        source,
+      );
+    },
+    [bridge],
+  );
+
+  const handleSwap = useCallback(
+    (index: number) => {
+      const changed = setSheetIndex(index);
+      const source: RendererEventSource =
+        nextSwapSourceRef.current ?? (applyingFromApiRef.current ? 'api' : 'user');
+      const force = forceEmitOnNextSwapRef.current;
+      const silent = silentSwapOnceRef.current;
+      nextSwapSourceRef.current = null;
+      forceEmitOnNextSwapRef.current = false;
+      silentSwapOnceRef.current = false;
+      if (silent) return;
+      if (!changed && !force) return;
+      emitSheetChange(source);
+    },
+    [emitSheetChange, setSheetIndex],
+  );
+  handleSwapRef.current = handleSwap;
+
+  /** 每代只派发一次初始状态（首屏在 rendered 之后调用） */
+  const emitInitialOnce = useCallback(() => {
+    const generation = bridge.getGeneration();
+    if (emittedInitGenerationRef.current === generation) return;
+    emittedInitGenerationRef.current = generation;
+    emitSheetChange('init');
+  }, [bridge, emitSheetChange]);
+
+  const applyTarget = useCallback(
+    (target: { name?: string; index?: number }, source: RendererEventSource, force = false) => {
+      const index = resolveSheetIndex(sheetListRef.current, target);
+      if (index < 0) {
+        // 控件未就绪时记录意图；目标不存在时静默忽略
+        if (sheetListRef.current.length === 0) pendingTargetRef.current = target;
+        return;
+      }
+      if (!force && index === sheetStateRef.current.sheetIndex) return;
+      activateSheet(index, source, { force });
+    },
+    [activateSheet],
+  );
+
+  useMemo(() => {
+    controllerRef.current = {
+      kind: 'xlsx',
+      setActiveSheet: (sheetName) => applyTarget({ name: sheetName }, 'api', true),
+      setActiveSheetIndex: (index) => applyTarget({ index }, 'api', true),
+      getSheetState: () => ({
+        ...sheetStateRef.current,
+        sheets: [...sheetStateRef.current.sheets],
+      }),
+    };
+  }, [applyTarget]);
+
+  const mountSpreadsheet = useCallback(
+    ({ initial, preserveSheet = false }: { initial: boolean; preserveSheet?: boolean }) => {
+      if (!containerRef.current || !sheetDataRef.current) return;
+
+      // 先销毁上一代控件（会清空容器），再创建新实例，避免 destroyNative 清掉新控件
+      bridge.releaseNative();
+
+      if (preserveSheet) preservedSheetNameRef.current = sheetStateRef.current.sheetName;
+
+      containerRef.current.innerHTML = '';
+
+      const { width, height } = calculateDimensions();
+      const isMobile = width < 640;
+
+      const s = new Spreadsheet(containerRef.current, {
+        mode: 'read',
+        showToolbar: false,
+        showContextmenu: false,
+        showGrid: true,
+        row: {
+          len: rowLenRef.current,
+          height: 25,
+        },
+        col: {
+          len: 26,
+          width: isMobile ? 80 : 100,
+          indexWidth: isMobile ? 40 : 60,
+          minWidth: isMobile ? 40 : 60,
+        },
+        view: {
+          height: () => height,
+          width: () => width,
+        },
+      });
+
+      s.loadData(sheetDataRef.current as unknown as Record<string, unknown>);
+      spreadsheetRef.current = s;
+
+      // 目标 sheet：待应用意图 > 重建前状态 > 第一个
+      let target = 0;
+      const pending = pendingTargetRef.current;
+      if (pending) {
+        const resolved = resolveSheetIndex(sheetListRef.current, pending);
+        if (resolved >= 0) {
+          target = resolved;
+          pendingTargetRef.current = null;
+        }
+      } else if (preservedSheetNameRef.current) {
+        const resolved = resolveSheetIndex(sheetListRef.current, {
+          name: preservedSheetNameRef.current,
+        });
+        if (resolved >= 0) target = resolved;
+      }
+      preservedSheetNameRef.current = null;
+
+      bridge.setNative(s, containerRef.current);
+      if (target > 0) activateSheet(target, 'init', { silent: true });
+      if (!initial) emitInitialOnce();
+    },
+    [activateSheet, bridge, calculateDimensions, emitInitialOnce],
+  );
 
   // 监听容器尺寸变化
   useEffect(() => {
@@ -120,7 +341,7 @@ export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url
 
       resizeTimeoutRef.current = window.setTimeout(() => {
         if (sheetDataRef.current) {
-          mountSpreadsheet();
+          mountSpreadsheet({ initial: false, preserveSheet: true });
         }
       }, 500);
     };
@@ -153,6 +374,7 @@ export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url
 
       setLoading(true);
       setError(null);
+      preservedSheetNameRef.current = null;
 
       try {
         const response = await fetcher(url, {
@@ -173,31 +395,49 @@ export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url
 
         const excelBuffer = normalizeExcelBuffer(await response.arrayBuffer());
 
-        let sheetData: XSheetData[];
+        let data: XSheetData[];
         if (excelBuffer.byteLength === 0) {
-          sheetData = [{ name: 'Sheet1' }];
+          data = [{ name: 'Sheet1' }];
         } else if (isLegacyXls(excelBuffer)) {
           const legacyWorkbook = parseLegacyXls(excelBuffer);
           if (!legacyWorkbook || !Array.isArray(legacyWorkbook.sheets)) {
             throw new PreviewError('xlsx.invalid_legacy_data');
           }
-          sheetData = convertLegacyXlsToSpreadsheetData(legacyWorkbook);
+          data = convertLegacyXlsToSpreadsheetData(legacyWorkbook);
         } else {
-          sheetData = convertWorkbookToSpreadsheetData(
-              await loadXlsxWorkbook(excelBuffer),
+          data = convertWorkbookToSpreadsheetData(
+            await loadXlsxWorkbook(excelBuffer),
           );
         }
 
         if (!isMounted) return;
 
-        sheetDataRef.current = sheetData.length ? sheetData : [{ name: 'Sheet1' }];
-        rowLenRef.current = getSpreadsheetRowCount(sheetData);
+        sheetDataRef.current = data.length ? data : [{ name: 'Sheet1' }];
+        sheetListRef.current = getSheetNames(sheetDataRef.current).map((name) => ({ name }));
+        sheetStateRef.current = buildSheetState(sheetListRef.current, 0);
+        rowLenRef.current = getSpreadsheetRowCount(data);
+
+        const controlledName =
+          typeof controlledRef.current.activeSheetName === 'string' &&
+          controlledRef.current.activeSheetName
+            ? controlledRef.current.activeSheetName
+            : undefined;
+        const controlledIndex =
+          typeof controlledRef.current.activeSheetIndex === 'number'
+            ? controlledRef.current.activeSheetIndex
+            : undefined;
+        // 保留渲染前收到的命令意图；受控参数优先
+        if (controlledName) pendingTargetRef.current = { name: controlledName };
+        else if (controlledIndex !== undefined) {
+          pendingTargetRef.current = { index: controlledIndex };
+        }
 
         // 挂载 x-data-spreadsheet
-        mountSpreadsheet();
+        mountSpreadsheet({ initial: true });
 
         setLoading(false);
         reporter.ready();
+        emitInitialOnce();
       } catch (err) {
         if (isMounted) {
           console.error(t('xlsx.parse_failed') + ':', err);
@@ -222,13 +462,25 @@ export const XlsxRenderer = forwardRef<RendererHandle, XlsxRendererProps>(({ url
       isMounted = false;
       clearTimeout(timer);
       sheetDataRef.current = null;
+      sheetListRef.current = [];
+      sheetStateRef.current = { sheets: [], sheetName: '', sheetIndex: 0 };
       rowLenRef.current = 100;
       if (containerRef.current) {
         containerRef.current.innerHTML = '';
       }
-      spreadsheetRef.current = null;
     };
-  }, [url, mountSpreadsheet]);
+  }, [url, mountSpreadsheet, fetcher, reporter, t, emitInitialOnce]);
+
+  // 受控 sheet：值变化时切换；同值不重复派发
+  useEffect(() => {
+    if (typeof activeSheetName === 'string' && activeSheetName) {
+      applyTarget({ name: activeSheetName }, 'api');
+      return;
+    }
+    if (typeof activeSheetIndex === 'number') {
+      applyTarget({ index: activeSheetIndex }, 'api');
+    }
+  }, [activeSheetName, activeSheetIndex, applyTarget]);
 
   // 暴露接口给父组件
   useImperativeHandle(ref, () => ({

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { watch, toRef } from 'vue';
-import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewErrorPayload, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
+import { ref, watch, toRef, getCurrentInstance, onMounted, onUpdated, onBeforeUnmount } from 'vue';
+import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewErrorPayload, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
 import type { CustomRenderer } from './types';
 import FilePreviewContent from './FilePreviewContent.vue';
 import { useScrollLock } from './composables/useScrollLock';
@@ -43,6 +43,10 @@ interface Props {
   onError?: (payload: PreviewErrorPayload) => void;
   /** 首屏内容可交互回调（与 `@rendered` 等价） */
   onRendered?: (payload: PreviewRenderedPayload) => void;
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps?: RendererProps;
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks?: RendererHooks;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -63,6 +67,8 @@ const props = withDefaults(defineProps<Props>(), {
   emptyHint: 'auto',
   onError: undefined,
   onRendered: undefined,
+  rendererProps: undefined,
+  rendererHooks: undefined,
 });
 
 const emit = defineEmits<{
@@ -71,6 +77,7 @@ const emit = defineEmits<{
   (e: 'custom-event', payload: CustomRendererEventPayload): void;
   (e: 'error', payload: PreviewErrorPayload): void;
   (e: 'rendered', payload: PreviewRenderedPayload): void;
+  (e: 'renderer-event', payload: RendererEvent): void;
 }>();
 
 const { lock, unlock } = useScrollLock(() => props.isOpen);
@@ -84,6 +91,43 @@ watch(
 );
 
 const resolvedTheme = useThemeMode(toRef(props, 'theme'));
+
+// 渲染器访问接口转发：ref 用法与 Content 一致
+const contentRef = ref<PreviewRendererAccessor | null>(null);
+const NOOP_UNSUBSCRIBE = () => {};
+const rendererAccessor: PreviewRendererAccessor = {
+  on: (type, callback, options) =>
+    contentRef.value?.on(type, callback, options) ?? NOOP_UNSUBSCRIBE,
+  onAny: (callback, options) =>
+    contentRef.value?.onAny(callback, options) ?? NOOP_UNSUBSCRIBE,
+  getRendererId: () => contentRef.value?.getRendererId() ?? null,
+  getState: <T = unknown>() => contentRef.value?.getState<T>() ?? null,
+  getNativeInstance: <T = unknown>() => contentRef.value?.getNativeInstance<T>() ?? null,
+  onNativeInstanceChange: (callback) =>
+    contentRef.value?.onNativeInstanceChange(callback) ?? NOOP_UNSUBSCRIBE,
+  getController: <T extends { readonly kind: string } = { readonly kind: string }>() =>
+    contentRef.value?.getController<T>() ?? null,
+};
+defineExpose(rendererAccessor);
+
+// 宿主绑定 `@renderer-event` 时才向 Content 订阅，未绑定时不产生无效派发
+const currentInstance = getCurrentInstance();
+let stopRendererEventForward: (() => void) | null = null;
+const syncRendererEventForwarding = () => {
+  const bound = typeof currentInstance?.vnode.props?.onRendererEvent === 'function';
+  if (bound && !stopRendererEventForward && contentRef.value) {
+    stopRendererEventForward = contentRef.value.onAny((event) => emit('renderer-event', event));
+  } else if (!bound && stopRendererEventForward) {
+    stopRendererEventForward();
+    stopRendererEventForward = null;
+  }
+};
+onMounted(syncRendererEventForwarding);
+onUpdated(syncRendererEventForwarding);
+onBeforeUnmount(() => {
+  stopRendererEventForward?.();
+  stopRendererEventForward = null;
+});
 
 const handleBackdropClick = () => emit('close');
 const handleContentClick = (e: MouseEvent) => e.stopPropagation();
@@ -100,6 +144,7 @@ const handleWheel = (e: WheelEvent) => e.stopPropagation();
         >
           <div class="vfp-relative vfp-w-full vfp-h-full" @click="handleContentClick">
             <FilePreviewContent
+              ref="contentRef"
               mode="modal"
               :files="files"
               :current-index="currentIndex"
@@ -119,12 +164,14 @@ const handleWheel = (e: WheelEvent) => e.stopPropagation();
               :show-navigation="showNavigation"
               :loop-navigation="loopNavigation"
               :empty-hint="emptyHint"
+              :renderer-props="rendererProps"
+              :renderer-hooks="rendererHooks"
               @close="emit('close')"
               @navigate="(i) => emit('navigate', i)"
               @custom-event="(p) => emit('custom-event', p)"
               @error="(p) => emit('error', p)"
-        @rendered="(p) => emit('rendered', p)"
-            />
+              @rendered="(p) => emit('rendered', p)"
+                  />
           </div>
         </div>
     </div>

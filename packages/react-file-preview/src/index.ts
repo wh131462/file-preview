@@ -53,6 +53,24 @@ export type {
   PreviewReporter,
 } from '@eternalheart/file-preview-core';
 
+// 导出渲染器事件桥类型（on / onAny / getState / getNativeInstance / getController）
+export type {
+  RendererId,
+  RendererEvent,
+  RendererEventSource,
+  NativeInstanceChange,
+  SubscribeOptions,
+  AttachContext,
+  RendererBridgeSpec,
+  RendererAttachHook,
+  RendererHooks,
+  RendererProps,
+  RendererController,
+  XlsxSheetState,
+  XlsxController,
+  PreviewRendererAccessor,
+} from '@eternalheart/file-preview-core';
+
 // 导出事件通道钩子（自定义渲染器可复用内置上报能力）
 export { usePreviewEvents } from './PreviewEventsContext';
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, toRef, provide, onErrorCaptured } from 'vue';
+import { ref, computed, watch, onMounted, onUpdated, onBeforeUnmount, toRef, provide, getCurrentInstance, onErrorCaptured } from 'vue';
 import { X, Download } from 'lucide-vue-next';
 import {
   normalizeFiles,
@@ -22,12 +22,22 @@ import {
   type EmptyHintMode,
   type PreviewErrorPayload,
   type PreviewRenderedPayload,
+  createRendererEventHub,
+  createRendererBridge,
+  getRendererId,
+  type RendererHooks,
+  type RendererProps,
+  type RendererEvent,
+  type RendererBridgeSpec,
+  type PreviewRendererAccessor,
+  type RendererController,
 } from '@eternalheart/file-preview-core';
 import type { CustomRenderer, CustomRendererContext } from './types';
 import { provideLocale } from './composables/useTranslator';
 import { provideResolvedTheme } from './composables/useResolvedTheme';
 import { provideRequestContext, useResolvedUrl, warnDeprecatedRequestProps } from './composables/useRequest';
 import { providePreviewEvents } from './composables/usePreviewEvents';
+import { provideRendererBridge, type RendererBridgeProvider } from './composables/useRendererBridge';
 import { useThemeMode } from './composables/useThemeMode';
 import type { ToolbarGroup, ToolbarButtonItem, ToolbarTextItem } from './renderers/toolbar.types';
 import type { RendererHandle } from './renderers/base.types';
@@ -92,6 +102,15 @@ interface Props {
    * - 'never'：一律保持空白
    */
   emptyHint?: EmptyHintMode;
+  /**
+   * 按渲染器传入受控参数（如 `{ xlsx: { activeSheetName: 'Sheet2' } }`）。
+   * 与渲染器内置 props 合并，宿主无需为每个能力新增组件 prop。
+   */
+  rendererProps?: RendererProps;
+  /**
+   * 宿主按渲染器追加事件挂载逻辑，与内置 attach 共享同一事件通道。
+   */
+  rendererHooks?: RendererHooks;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -115,6 +134,8 @@ const props = withDefaults(defineProps<Props>(), {
   showNavigation: true,
   loopNavigation: false,
   emptyHint: 'auto',
+  rendererProps: undefined,
+  rendererHooks: undefined,
 });
 
 // 请求阶段失败出口：先占位，等事件通道创建后接管，避免 provide 顺序耦合
@@ -137,6 +158,7 @@ const emit = defineEmits<{
   (e: 'error', payload: PreviewErrorPayload): void;
   (e: 'rendered', payload: PreviewRenderedPayload): void;
   (e: 'custom-event', payload: CustomRendererEventPayload): void;
+  (e: 'renderer-event', payload: RendererEvent): void;
 }>();
 
 const { t, locale } = provideLocale(toRef(props, 'locale'), toRef(props, 'messages'));
@@ -181,6 +203,7 @@ onBeforeUnmount(() => {
   cleanupSubscription();
 });
 
+
 // 标准化文件输入
 const normalizedFiles = computed(() => normalizeFiles(props.files));
 
@@ -216,6 +239,71 @@ watch(
   () => previewEvents.reset(),
 );
 
+// ── 渲染器事件桥：Content 级 Hub，跨文件切换与渲染器重建存活 ──
+const rendererHub = createRendererEventHub({
+  dev:
+    (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV === true,
+});
+
+watch(
+  [() => props.currentIndex, () => currentFile.value?.url ?? ''],
+  () => {
+    rendererHub.configure({
+      file: currentFile.value ?? null,
+      index: props.currentIndex,
+    });
+  },
+  { immediate: true },
+);
+
+const rendererBridgeProvider: RendererBridgeProvider = {
+  createBridge: <S,>(spec: RendererBridgeSpec<S>) => {
+    const bridge = createRendererBridge(spec, {
+      sink: rendererHub,
+      getFile: () => currentFile.value ?? null,
+      getHostAttach: () => props.rendererHooks?.[spec.id]?.attach,
+      allocateGeneration: () => rendererHub.allocateGeneration(),
+    });
+    rendererHub.connect(bridge);
+    return bridge;
+  },
+  forward: (event) => rendererHub.forward(event),
+};
+provideRendererBridge(rendererBridgeProvider);
+
+// 组件事件 `renderer-event`：仅当宿主绑定了监听时转发，避免无订阅者的无效派发
+const currentInstance = getCurrentInstance();
+let stopRendererEventForward: (() => void) | null = null;
+const syncRendererEventForwarding = () => {
+  const bound = typeof currentInstance?.vnode.props?.onRendererEvent === 'function';
+  if (bound && !stopRendererEventForward) {
+    stopRendererEventForward = rendererHub.onAny((event) => emit('renderer-event', event));
+  } else if (!bound && stopRendererEventForward) {
+    stopRendererEventForward();
+    stopRendererEventForward = null;
+  }
+};
+onMounted(syncRendererEventForwarding);
+onUpdated(syncRendererEventForwarding);
+onBeforeUnmount(() => {
+  stopRendererEventForward?.();
+  rendererHub.dispose();
+});
+
+// 渲染器访问接口：直接挂在组件实例上（on / onAny / getState / getNativeInstance / getController）
+const rendererAccessor: PreviewRendererAccessor = {
+  on: rendererHub.on,
+  onAny: rendererHub.onAny,
+  getRendererId: () => rendererHub.getBridge()?.renderer ?? null,
+  getState: rendererHub.getState,
+  getNativeInstance: rendererHub.getNativeInstance,
+  onNativeInstanceChange: rendererHub.onNativeInstanceChange,
+  getController: <T extends RendererController = RendererController>() =>
+    rendererHub.getController() as T | null,
+};
+defineExpose(rendererAccessor);
+
+
 // 渲染期未捕获异常（自定义渲染器 / 内置渲染器 render 抛错）统一上报
 onErrorCaptured((err) => {
   previewEvents.report(err, 'render');
@@ -245,12 +333,15 @@ const builtinRenderer = computed(() =>
 // 计算传给内置渲染器的 props
 const builtinRendererProps = computed(() => {
   if (!builtinRenderer.value || !currentFile.value) return {};
-  return builtinRenderer.value.getProps({
+  const base = builtinRenderer.value.getProps({
     resolvedUrl: resolvedUrl.value,
     zipNestingDepth: props.zipNestingDepth,
     currentFile: currentFile.value,
     emptyHint: props.emptyHint,
   });
+  // 宿主受控参数按渲染器合并；xls 与 xlsx 共用同一个渲染器 id
+  const extra = props.rendererProps?.[getRendererId(fileType.value)];
+  return extra ? { ...base, ...extra } : base;
 });
 
 // 自定义渲染器事件派发器：未绑定 @custom-event 时仍调用 emit（Vue 会安全忽略未声明监听）
@@ -266,6 +357,7 @@ const customCtx = computed<CustomRendererContext>(() => ({
   t: t.value,
   theme: resolvedTheme.value,
   locale: locale.value,
+  registerBridge: (spec) => rendererBridgeProvider.createBridge(spec),
 }));
 
 // 通过 provide 暴露给深层子组件 inject 使用

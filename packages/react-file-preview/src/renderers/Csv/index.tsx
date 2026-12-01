@@ -9,6 +9,7 @@ import {
 import { useTranslator } from '../../i18n/LocaleContext';
 import { useFetcher } from '../../RequestContext';
 import { usePreviewEvents } from '../../PreviewEventsContext';
+import { useRendererBridge } from '../../RendererBridgeContext';
 import { RendererError } from '../RendererError';
 import type { RendererHandle } from '../base.types';
 
@@ -30,6 +31,16 @@ export const CsvRenderer = forwardRef<RendererHandle, CsvRendererProps>(({ url, 
   const resizeTimeoutRef = useRef<number | null>(null);
   const lastDimensionsRef = useRef({ width: 0, height: 0 });
 
+  // 单 sheet 表格：不提供控制器，但保留原生实例与销毁能力
+  const bridge = useRendererBridge<Record<string, never>>({
+    id: 'csv',
+    getState: () => ({}),
+    attach: () => {},
+    destroyNative: () => {
+      if (containerRef.current) containerRef.current.innerHTML = '';
+    },
+  });
+
   const calculateDimensions = useCallback(() => {
     if (!containerRef.current) return { width: 800, height: 600 };
     const rawWidth = containerRef.current.clientWidth;
@@ -41,6 +52,9 @@ export const CsvRenderer = forwardRef<RendererHandle, CsvRendererProps>(({ url, 
 
   const mountSpreadsheet = useCallback(() => {
     if (!containerRef.current || !sheetDataRef.current) return;
+
+    // 先销毁上一代控件（会清空容器），再创建新实例，避免 destroyNative 清掉新控件
+    bridge.releaseNative();
 
     containerRef.current.innerHTML = '';
     spreadsheetRef.current = null;
@@ -71,7 +85,8 @@ export const CsvRenderer = forwardRef<RendererHandle, CsvRendererProps>(({ url, 
 
     s.loadData(sheetDataRef.current as unknown as Record<string, unknown>);
     spreadsheetRef.current = s;
-  }, [calculateDimensions]);
+    bridge.setNative(s, containerRef.current);
+  }, [calculateDimensions, bridge]);
 
   useEffect(() => {
     if (!containerRef.current) return;

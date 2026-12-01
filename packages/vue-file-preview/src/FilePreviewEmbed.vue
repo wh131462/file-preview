@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { toRef } from 'vue';
+import { ref, toRef, getCurrentInstance, onMounted, onUpdated, onBeforeUnmount } from 'vue';
 import type { CSSProperties } from 'vue';
-import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewErrorPayload, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
+import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewErrorPayload, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
 import type { CustomRenderer } from './types';
 import FilePreviewContent from './FilePreviewContent.vue';
 import { useThemeMode } from './composables/useThemeMode';
@@ -48,6 +48,10 @@ interface Props {
   loopNavigation?: boolean;
   /** 空内容提示策略，默认 'auto'（文本类空白、结构化类型提示） */
   emptyHint?: EmptyHintMode;
+  /** 按渲染器传入的受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }` */
+  rendererProps?: RendererProps;
+  /** 按渲染器追加事件挂载逻辑 */
+  rendererHooks?: RendererHooks;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -72,6 +76,8 @@ const props = withDefaults(defineProps<Props>(), {
   showNavigation: true,
   loopNavigation: false,
   emptyHint: 'auto',
+  rendererProps: undefined,
+  rendererHooks: undefined,
 });
 
 const emit = defineEmits<{
@@ -80,9 +86,47 @@ const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'error', payload: PreviewErrorPayload): void;
   (e: 'rendered', payload: PreviewRenderedPayload): void;
+  (e: 'renderer-event', payload: RendererEvent): void;
 }>();
 
 const resolvedTheme = useThemeMode(toRef(props, 'theme'));
+
+// 渲染器访问接口转发：ref 用法与 Content 一致
+const contentRef = ref<PreviewRendererAccessor | null>(null);
+const NOOP_UNSUBSCRIBE = () => {};
+const rendererAccessor: PreviewRendererAccessor = {
+  on: (type, callback, options) =>
+    contentRef.value?.on(type, callback, options) ?? NOOP_UNSUBSCRIBE,
+  onAny: (callback, options) =>
+    contentRef.value?.onAny(callback, options) ?? NOOP_UNSUBSCRIBE,
+  getRendererId: () => contentRef.value?.getRendererId() ?? null,
+  getState: <T = unknown>() => contentRef.value?.getState<T>() ?? null,
+  getNativeInstance: <T = unknown>() => contentRef.value?.getNativeInstance<T>() ?? null,
+  onNativeInstanceChange: (callback) =>
+    contentRef.value?.onNativeInstanceChange(callback) ?? NOOP_UNSUBSCRIBE,
+  getController: <T extends { readonly kind: string } = { readonly kind: string }>() =>
+    contentRef.value?.getController<T>() ?? null,
+};
+defineExpose(rendererAccessor);
+
+// 宿主绑定 `@renderer-event` 时才向 Content 订阅，未绑定时不产生无效派发
+const currentInstance = getCurrentInstance();
+let stopRendererEventForward: (() => void) | null = null;
+const syncRendererEventForwarding = () => {
+  const bound = typeof currentInstance?.vnode.props?.onRendererEvent === 'function';
+  if (bound && !stopRendererEventForward && contentRef.value) {
+    stopRendererEventForward = contentRef.value.onAny((event) => emit('renderer-event', event));
+  } else if (!bound && stopRendererEventForward) {
+    stopRendererEventForward();
+    stopRendererEventForward = null;
+  }
+};
+onMounted(syncRendererEventForwarding);
+onUpdated(syncRendererEventForwarding);
+onBeforeUnmount(() => {
+  stopRendererEventForward?.();
+  stopRendererEventForward = null;
+});
 
 const wrapperStyle: CSSProperties = {
   width: typeof props.width === 'number' ? `${props.width}px` : props.width,
@@ -94,6 +138,7 @@ const wrapperStyle: CSSProperties = {
   <div class="vfp-root" :style="wrapperStyle" :data-theme="resolvedTheme">
     <div class="vfp-relative vfp-w-full vfp-h-full vfp-overflow-hidden vfp-bg-surface-overlay">
       <FilePreviewContent
+        ref="contentRef"
         mode="embed"
         :files="files"
         :current-index="currentIndex"
@@ -113,6 +158,8 @@ const wrapperStyle: CSSProperties = {
         :show-navigation="showNavigation"
         :loop-navigation="loopNavigation"
         :empty-hint="emptyHint"
+        :renderer-props="rendererProps"
+        :renderer-hooks="rendererHooks"
         @navigate="(i) => emit('navigate', i)"
         @custom-event="(p) => emit('custom-event', p)"
         @error="(p) => emit('error', p)"

@@ -20,7 +20,9 @@ import {
 import { LocaleService, getFallbackTranslator } from '../../di/locale.service';
 import { RequestService } from '../../di/request.service';
 import { PreviewEventsService } from '../../di/preview-events.service';
+import { RendererBridgeService } from '../../di/renderer-bridge.service';
 import { RendererError } from '../RendererError';
+import { createNoopRendererBridge, type RendererBridge } from '../../fp-core';
 import type { RendererHandle } from '../base.types';
 import type { ToolbarGroup } from '../toolbar.types';
 
@@ -67,7 +69,22 @@ export class CsvRenderer implements RendererHandle {
   private readonly locale = inject(LocaleService, { optional: true });
   private readonly request = inject(RequestService, { optional: true });
   private readonly events = inject(PreviewEventsService, { optional: true });
+  private readonly rendererBridge = inject(RendererBridgeService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+  private readonly bridge: RendererBridge<Record<string, never>> = (() => {
+    const spec = {
+      id: 'csv' as const,
+      getState: () => ({}),
+      attach: () => {},
+      destroyNative: () => {
+        const el = this.container()?.nativeElement;
+        if (el) el.innerHTML = '';
+      },
+    };
+    return this.rendererBridge
+      ? this.rendererBridge.createBridge(spec)
+      : createNoopRendererBridge(spec);
+  })();
   protected readonly t = this.locale?.translate ?? getFallbackTranslator();
 
   readonly loading = signal(true);
@@ -126,6 +143,7 @@ export class CsvRenderer implements RendererHandle {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.bridge.dispose();
       this.resizeObserver?.disconnect();
       this.resizeObserver = null;
       if (this.resizeTimeout !== null) clearTimeout(this.resizeTimeout);
@@ -150,6 +168,9 @@ export class CsvRenderer implements RendererHandle {
   private mountSpreadsheet(): void {
     const el = this.container()?.nativeElement;
     if (!el || !this.sheetData) return;
+
+    // 先销毁上一代控件（会清空容器），再创建新实例，避免 destroyNative 清掉新控件
+    this.bridge.releaseNative();
 
     el.innerHTML = '';
 

@@ -1,5 +1,9 @@
 import { PreviewError } from '@eternalheart/file-preview-core';
-import type { PreviewErrorPayload } from '@eternalheart/file-preview-core';
+import type {
+  PreviewErrorPayload,
+  PreviewRendererAccessor,
+  RendererEvent,
+} from '@eternalheart/file-preview-core';
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, forwardRef, useImperativeHandle } from 'react';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -29,6 +33,7 @@ import { ResizableSplit, type ResizableSplitHandle } from '../../components/Resi
 import { useTranslator } from '../../i18n/LocaleContext';
 import { useFetcher } from '../../RequestContext';
 import { usePreviewEvents } from '../../PreviewEventsContext';
+import { useRendererBridge, useRendererEventForwarder } from '../../RendererBridgeContext';
 
 export interface ZipToolbarStats {
   files: number;
@@ -249,6 +254,8 @@ export const ZipRenderer = forwardRef<RendererHandle, ZipRendererProps>(({ url, 
     selectingPathRef.current = null;
   }, []);
 
+  const totalStatsRef = useRef<ZipToolbarStats | null>(null);
+  const selectedRef = useRef<SelectedPreview | null>(null);
   const totalStats = useMemo<ZipToolbarStats | null>(() => {
     if (!tree) return null;
     let files = 0;
@@ -266,6 +273,30 @@ export const ZipRenderer = forwardRef<RendererHandle, ZipRendererProps>(({ url, 
     walk(tree);
     return { files, dirs, size };
   }, [tree]);
+
+  // 外层 ZIP 渲染器也注册桥：宿主可读 zip 状态，内层事件经 forward 透传
+  useRendererBridge<{
+    files: number;
+    dirs: number;
+    size: number;
+    selectedPath: string | null;
+  }>({
+    id: 'zip',
+    getState: () => {
+      const stats = totalStatsRef.current;
+      return {
+        files: stats?.files ?? 0,
+        dirs: stats?.dirs ?? 0,
+        size: stats?.size ?? 0,
+        selectedPath: selectedRef.current?.path ?? null,
+      };
+    },
+    attach: () => {},
+    destroyNative: () => {},
+  });
+
+  totalStatsRef.current = totalStats;
+  selectedRef.current = selected;
 
   // 向外回报 stats
   useEffect(() => {
@@ -339,6 +370,24 @@ export const ZipRenderer = forwardRef<RendererHandle, ZipRendererProps>(({ url, 
     if (!selected) return [];
     return [{ name: selected.name, url: selected.blobUrl, type: inferMimeType(selected.name) }];
   }, [selected]);
+
+  // ── 嵌套预览的事件透传：带 path 转发到外层 Hub ──
+  const forwardRendererEvent = useRendererEventForwarder();
+  const innerContentRef = useRef<PreviewRendererAccessor | null>(null);
+  const [innerReady, setInnerReady] = useState(false);
+  const setInnerContentRef = useCallback((node: PreviewRendererAccessor | null) => {
+    innerContentRef.current = node;
+    setInnerReady(Boolean(node));
+  }, []);
+
+  useEffect(() => {
+    const inner = innerContentRef.current;
+    if (!innerReady || !inner || !selected) return;
+    const path = selected.path.split('/').filter(Boolean);
+    return inner.onAny((event: RendererEvent) => {
+      forwardRendererEvent(path.length > 0 ? { ...event, path } : event);
+    });
+  }, [innerReady, selected, forwardRendererEvent]);
 
   // 暴露接口给父组件（必须在 early return 之前调用）
   useImperativeHandle(ref, () => ({
@@ -414,6 +463,7 @@ export const ZipRenderer = forwardRef<RendererHandle, ZipRendererProps>(({ url, 
               }
             >
               <LazyFilePreviewContent
+                ref={setInnerContentRef}
                 mode="embed"
                 files={previewFiles}
                 currentIndex={0}

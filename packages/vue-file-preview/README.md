@@ -855,6 +855,34 @@ Verify:
 - Hover states have sufficient contrast
 - Code blocks follow theme (not always dark)
 
+## <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/1f39b.svg" width="20" height="20" alt="🎛️" /> Renderer Events &amp; Access
+
+Every built-in renderer exposes its state, events, commands and native instance through one surface. Event names are not enumerated by the library; only the `${rendererId}:${type}` prefix is a convention:
+
+- `rendererProps`: per-renderer controlled props, e.g. `{ xlsx: { activeSheetName: 'Sheet2' } }`
+- `rendererHooks`: attach additional third-party events to the same channel
+- `@renderer-event`: single template event outlet
+- The component ref exposes `on` / `onAny` / `getState` / `getController` / `getNativeInstance` / `onNativeInstanceChange`
+
+```vue
+<FilePreviewEmbed
+  ref="preview"
+  :files="files"
+  :renderer-props="{ xlsx: { activeSheetName: sheet } }"
+  @renderer-event="(e) => onEvent(e)"
+/>
+```
+
+```ts
+import type { XlsxController } from '@eternalheart/vue-file-preview';
+
+const jumpTo = (name: string) => {
+  preview.value?.getController<XlsxController>()?.setActiveSheet(name);
+};
+```
+
+> Omitting these props keeps the previous rendering behaviour (keeping the active sheet across rebuilds and destroying old widgets are fixes). See [Renderer Events &amp; Access](https://wh131462.github.io/file-preview/guide/renderer-events).
+
 ## <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/2328.svg" width="20" height="20" alt="⌨️" /> Keyboard Shortcuts
 
 - `ESC` - Close preview

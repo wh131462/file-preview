@@ -312,6 +312,81 @@ const customRenderers: CustomRenderer[] = [
 />
 ```
 
+#### rendererProps
+
+- **类型**: `Partial<Record<RendererId, Record<string, unknown>>>`
+- **必需**: 否
+- **描述**: 按渲染器传入受控参数。合并进该渲染器自身的 props，宿主无需为每个能力新增组件 prop。`xls` 与 `xlsx` 共用渲染器 id `xlsx`。
+- **当前支持**: `xlsx` — `activeSheetName?: string`（优先）、`activeSheetIndex?: number`；名字不存在时忽略该次切换，同值不重复派发事件。
+
+```tsx
+<FilePreviewEmbed
+  files={files}
+  rendererProps={{ xlsx: { activeSheetName: 'Sheet2' } }}
+/>
+```
+
+#### rendererHooks
+
+- **类型**: `Partial<Record<RendererId, { attach: (ctx: AttachContext) => void | (() => void) }>>`
+- **必需**: 否
+- **描述**: 宿主追加事件挂载逻辑，与内置 attach 共享同一 `emit` 与原生实例代次。`ctx` 提供 `native` / `container` / `state` / `file` / `generation` / `signal` / `emit` / `hasSubscribers`。返回的函数在重建或卸载时调用，`signal` 同时 abort。
+- **用途**: 把库未内置的第三方事件接进统一通道，例如 `xlsx:cell-selected`。
+
+```tsx
+<FilePreviewEmbed
+  files={files}
+  rendererHooks={{
+    xlsx: {
+      attach: ({ native, emit }) => {
+        const sheet = native as { on?: (name: string, cb: (...args: unknown[]) => void) => void };
+        sheet.on?.('cell-selected', (_cell, ri, ci) => emit('xlsx:cell-selected', { ri, ci }));
+      },
+    },
+  }}
+/>
+```
+
+#### onRendererEvent
+
+- **类型**: `(event: RendererEvent) => void`
+- **必需**: 否
+- **描述**: 渲染器事件出口，等价于 ref 上的 `onAny`。未绑定时不产生派发开销。事件信封为 `{ renderer, type, source, generation, file, index, path?, payload? }`；`source` 取 `init | user | api | native`，ZIP 内层事件带 `path`。
+
+```tsx
+<FilePreviewEmbed
+  files={files}
+  onRendererEvent={(event) => {
+    if (event.type === 'xlsx:sheet-change') setActiveSheet(event.payload.sheetName);
+  }}
+/>
+```
+
+### Ref 上的渲染器访问接口
+
+`FilePreviewModal` / `FilePreviewEmbed` / `FilePreviewContent` 的实例（React `ref`、Vue `ref`、Angular `@ViewChild`）暴露同一组方法：
+
+| 方法 | 说明 |
+|---|---|
+| `on(type, cb, opts?)` | 订阅指定事件；`opts.replay` 补发最近一次，`opts.throttle` 按订阅者节流；返回取消订阅函数 |
+| `onAny(cb, opts?)` | 订阅全部事件 |
+| `getRendererId()` | 当前渲染器 id（`xlsx` / `pdf` / …），未匹配时为 `null` |
+| `getState<T>()` | 当前渲染器状态快照（如 `XlsxSheetState`） |
+| `getController<T>()` | 命令式控制器，按 `kind` 收窄；当前支持 `xlsx` |
+| `getNativeInstance<T>()` | 当前代次的第三方实例；重建即失效，无兼容保证 |
+| `onNativeInstanceChange(cb)` | 原生实例代次变化通知 |
+
+```tsx
+const preview = useRef<PreviewRendererAccessor>(null);
+
+useEffect(() => {
+  const controller = preview.current?.getController<XlsxController>();
+  if (controller?.kind === 'xlsx') controller.setActiveSheet('Sheet3');
+}, []);
+```
+
+完整说明与三端写法见[渲染器事件与访问接口](/guide/renderer-events)。
+
 #### loadFile
 
 - **类型**: `(file: PreviewFile, ctx: { signal: AbortSignal }) => Promise<Blob | { url: string }>`
@@ -504,6 +579,9 @@ function Panel() {
 | `onCustomEvent` | `(e: CustomRendererEventPayload) => void` | ❌ | - | 自定义渲染器事件出口,载荷 `{ name, payload, file }` |
 | `onError` | `(payload: PreviewErrorPayload) => void` | ❌ | - | 加载/渲染失败回调，载荷 `{ file, index, error, stage }` |
 | `onRendered` | `(payload: PreviewRenderedPayload) => void` | ❌ | - | 首屏内容就绪回调，载荷 `{ file, index, fileType, durationMs? }` |
+| `rendererProps` | `Partial<Record<RendererId, object>>` | ❌ | - | 按渲染器传入受控参数，如 `{ xlsx: { activeSheetName } }` |
+| `rendererHooks` | `Record<RendererId, { attach }>` | ❌ | - | 宿主追加事件挂载，与内置 attach 共享事件通道 |
+| `onRendererEvent` | `(event: RendererEvent) => void` | ❌ | - | 渲染器事件出口（等价 `onAny`）；事件名 `${rendererId}:${name}` |
 | `loadFile` | `(file, ctx) => Promise<Blob \| { url: string }>` | ❌ | - | 统一取数入口；鉴权 / 签名 / 流媒体推荐使用 |
 | `requestInit` | `RequestInit \| (url) => RequestInit \| Promise<RequestInit>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
 | `requestHandler` | `(url, init?) => Promise<Response>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
@@ -600,6 +678,9 @@ function DetailPanel() {
 | `onCustomEvent` | `(e: CustomRendererEventPayload) => void` | ❌ | - | 自定义渲染器事件出口 |
 | `onError` | `(payload: PreviewErrorPayload) => void` | ❌ | - | 加载/渲染失败回调，载荷 `{ file, index, error, stage }` |
 | `onRendered` | `(payload: PreviewRenderedPayload) => void` | ❌ | - | 首屏内容就绪回调，载荷 `{ file, index, fileType, durationMs? }` |
+| `rendererProps` | `Partial<Record<RendererId, object>>` | ❌ | - | 按渲染器传入受控参数，如 `{ xlsx: { activeSheetName } }` |
+| `rendererHooks` | `Record<RendererId, { attach }>` | ❌ | - | 宿主追加事件挂载，与内置 attach 共享事件通道 |
+| `onRendererEvent` | `(event: RendererEvent) => void` | ❌ | - | 渲染器事件出口（等价 `onAny`）；事件名 `${rendererId}:${name}` |
 | `loadFile` | `(file, ctx) => Promise<Blob \| { url: string }>` | ❌ | - | 统一取数入口；鉴权 / 签名 / 流媒体推荐使用 |
 | `requestInit` | `RequestInit \| (url) => RequestInit \| Promise<RequestInit>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
 | `requestHandler` | `(url, init?) => Promise<Response>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |

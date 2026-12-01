@@ -855,6 +855,34 @@ watch(resolvedTheme, highlightCode, { immediate: true });
 - hover 状态有足够对比度
 - 代码块跟随主题（不固定为暗色）
 
+## 🎛️ 渲染器事件与访问接口
+
+把内置渲染器的状态、事件、命令与原生实例统一暴露给宿主；事件名不枚举，只约定 `${rendererId}:${type}`：
+
+- `rendererProps`：按渲染器传受控参数，如 `{ xlsx: { activeSheetName: 'Sheet2' } }`
+- `rendererHooks`：把第三方库的其它事件接进同一通道
+- `@renderer-event`：模板内的统一事件出口
+- `ref` 上提供 `on` / `onAny` / `getState` / `getController` / `getNativeInstance` / `onNativeInstanceChange`
+
+```vue
+<FilePreviewEmbed
+  ref="preview"
+  :files="files"
+  :renderer-props="{ xlsx: { activeSheetName: sheet } }"
+  @renderer-event="(e) => onEvent(e)"
+/>
+```
+
+```ts
+import type { XlsxController } from '@eternalheart/vue-file-preview';
+
+const jumpTo = (name: string) => {
+  preview.value?.getController<XlsxController>()?.setActiveSheet(name);
+};
+```
+
+> 不传这些参数时渲染行为与旧版本一致（resize 保持当前 sheet、销毁旧实例为行为修复）。详见[渲染器事件与访问接口](https://wh131462.github.io/file-preview/guide/renderer-events)。
+
 ## ⌨️ 键盘快捷键
 
 - `ESC` - 关闭预览

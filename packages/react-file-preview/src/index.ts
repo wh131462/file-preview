@@ -32,7 +32,6 @@ export type {
   RequestInitFactory,
   RequestOptions,
   Fetcher,
-  ShouldFetchAsBlob,
   FileContent,
   FileLoader,
 } from './types';

@@ -27,7 +27,6 @@ export type {
   RequestInitFactory,
   RequestOptions,
   Fetcher,
-  ShouldFetchAsBlob,
   FileContent,
   FileLoader,
   RendererId,

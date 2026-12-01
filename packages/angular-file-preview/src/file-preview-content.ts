@@ -21,9 +21,6 @@ import {
   type Messages,
   type PreviewFile,
   type PreviewFileInput,
-  type RequestHandler,
-  type RequestInitFactory,
-  type ShouldFetchAsBlob,
   type Theme,
   type CustomRendererEventPayload,
   type EmptyHintMode,
@@ -41,7 +38,7 @@ import type { RendererHandle } from './renderers/base.types';
 import type { ToolbarGroup } from './renderers/toolbar.types';
 import { LocaleService } from './di/locale.service';
 import { ThemeService } from './di/theme.service';
-import { RequestService, needsBlobUrl } from './di/request.service';
+import { RequestService } from './di/request.service';
 import { PreviewEventsService } from './di/preview-events.service';
 import { RendererBridgeService } from './di/renderer-bridge.service';
 import { createSystemDarkSignal, resolveTheme } from './di/theme-mode';
@@ -54,22 +51,6 @@ import { UnsupportedRenderer } from './renderers/Unsupported/index';
 import { RendererLoading } from './renderers/RendererLoading';
 
 const MAX_ZIP_NESTING_DEPTH = 3;
-
-const DEPRECATED_REQUEST_PROPS = ['requestInit', 'requestHandler', 'shouldFetchAsBlob'] as const;
-let deprecatedRequestWarningShown = false;
-
-/** 过渡期提示：旧鉴权参数已废弃，1.8.0 移除。 */
-function warnDeprecatedRequestProps(
-  used: Partial<Record<(typeof DEPRECATED_REQUEST_PROPS)[number], unknown>>,
-): void {
-  if (deprecatedRequestWarningShown) return;
-  const names = DEPRECATED_REQUEST_PROPS.filter((name) => used[name] !== undefined);
-  if (names.length === 0) return;
-  deprecatedRequestWarningShown = true;
-  console.warn(
-    `[file-preview] ${names.map((name) => `\`${name}\``).join('、')} 已废弃，将在 1.8.0 移除；请改用 \`loadFile\`（简单场景可用 \`withHeaders\`）。`,
-  );
-}
 
 @Component({
   selector: 'FilePreviewContent, afp-file-preview-content',
@@ -162,12 +143,6 @@ export class FilePreviewContent {
   theme = input<Theme>('dark');
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile = input<FileLoader | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit = input<RequestInitFactory | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler = input<RequestHandler | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob = input<ShouldFetchAsBlob | undefined>(undefined);
   onDownload = input<((file: PreviewFile) => void | Promise<void>) | undefined>(undefined);
   showClose = input<boolean | undefined>(undefined);
   showDownload = input(true);
@@ -339,23 +314,12 @@ export class FilePreviewContent {
       this.system.bind(this.theme());
     });
     effect(() => {
-      this.requestService.configure({
-        loadFile: this.loadFile(),
-        requestInit: this.requestInit(),
-        requestHandler: this.requestHandler(),
-        shouldFetchAsBlob: this.shouldFetchAsBlob(),
-      });
-      warnDeprecatedRequestProps({
-        requestInit: this.requestInit(),
-        requestHandler: this.requestHandler(),
-        shouldFetchAsBlob: this.shouldFetchAsBlob(),
-      });
+      this.requestService.configure({ loadFile: this.loadFile() });
     });
     effect(() => {
       const file = this.currentFile();
       const useLoader = this.useLoader();
-      const need = useLoader || needsBlobUrl(file, this.requestService.shouldFetchAsBlob());
-      void this.refreshResolvedUrl(file, need, useLoader);
+      void this.refreshResolvedUrl(file, useLoader);
     });
 
     this.destroyRef.onDestroy(() => {
@@ -532,8 +496,7 @@ export class FilePreviewContent {
 
   private async refreshResolvedUrl(
     file: PreviewFile | undefined,
-    need: boolean,
-    useLoader = false,
+    useLoader: boolean,
   ): Promise<void> {
     const token = ++this.resolvedUrlToken;
     this.resolveController?.abort();
@@ -543,7 +506,7 @@ export class FilePreviewContent {
       this.resolvedUrl.set('');
       return;
     }
-    if (!need) {
+    if (!useLoader) {
       this.revokeBlob();
       this.resolvedUrl.set(file.url);
       return;
@@ -552,12 +515,7 @@ export class FilePreviewContent {
     this.resolveController = controller;
     this.resolvedUrl.set('');
     try {
-      const resolved = useLoader
-        ? await this.requestService.resolveWithLoader(file, controller.signal)
-        : await this.requestService.resolveBlobUrl(file.url).then((url) => ({
-            url,
-            revoke: () => URL.revokeObjectURL(url),
-          }));
+      const resolved = await this.requestService.resolveWithLoader(file, controller.signal);
       // 迟到结果：文件已切换，直接释放，不能覆盖当前文件
       if (token !== this.resolvedUrlToken) {
         resolved.revoke?.();

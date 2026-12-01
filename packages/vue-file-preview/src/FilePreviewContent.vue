@@ -13,9 +13,6 @@ import {
   type Messages,
   type Theme,
   type CustomRendererEventPayload,
-  type RequestHandler,
-  type RequestInitFactory,
-  type ShouldFetchAsBlob,
   type FileLoader,
   resolveConsumableUrl,
   isInlineResourceUrl,
@@ -35,7 +32,7 @@ import {
 import type { CustomRenderer, CustomRendererContext } from './types';
 import { provideLocale } from './composables/useTranslator';
 import { provideResolvedTheme } from './composables/useResolvedTheme';
-import { provideRequestContext, useResolvedUrl, warnDeprecatedRequestProps } from './composables/useRequest';
+import { provideRequestContext, useResolvedUrl } from './composables/useRequest';
 import { providePreviewEvents } from './composables/usePreviewEvents';
 import { provideRendererBridge, type RendererBridgeProvider } from './composables/useRendererBridge';
 import { useThemeMode } from './composables/useThemeMode';
@@ -67,12 +64,6 @@ interface Props {
   theme?: Theme;
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile?: FileLoader;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit?: RequestInitFactory;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler?: RequestHandler;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob?: ShouldFetchAsBlob;
   /** 自定义下载回调；不传时库内默认通过 fetcher 拉 Blob 触发下载 */
   onDownload?: (file: PreviewFile) => void | Promise<void>;
   /** 关闭回调 */
@@ -122,9 +113,6 @@ const props = withDefaults(defineProps<Props>(), {
   headless: false,
   theme: 'dark',
   loadFile: undefined,
-  requestInit: undefined,
-  requestHandler: undefined,
-  shouldFetchAsBlob: undefined,
   onDownload: undefined,
   onClose: undefined,
   onError: undefined,
@@ -146,9 +134,6 @@ const requestErrorSink: { report: (url: string, error: unknown) => void } = {
 // 同一组件内 inject 读不到自身 provide，返回值需显式传给 useResolvedUrl
 const requestContext = provideRequestContext(() => ({
   loadFile: props.loadFile,
-  requestInit: props.requestInit,
-  requestHandler: props.requestHandler,
-  shouldFetchAsBlob: props.shouldFetchAsBlob,
   onRequestError: (url, error) => requestErrorSink.report(url, error),
 }));
 
@@ -212,7 +197,7 @@ const currentFile = computed(() => normalizedFiles.value[props.currentIndex]);
 // blob 预取失败出口：延迟绑定，避免与事件通道形成声明顺序依赖
 let reportBlobError: (error: unknown) => void = () => {};
 
-// 命中 shouldFetchAsBlob 时，把 file.url 转成 blob: URL 喂给 src 类 renderer
+// 命中 loadFile 时，把 file.url 转成 blob: URL 喂给 src 类 renderer
 const resolvedUrl = useResolvedUrl(currentFile, (error) => reportBlobError(error), requestContext);
 
 // 事件通道：渲染器上报口 + 顶层聚合（补 file/index、代次校验、去重）
@@ -409,11 +394,6 @@ const handleKeyDown = (e: KeyboardEvent) => {
 };
 
 onMounted(() => {
-  warnDeprecatedRequestProps({
-    requestInit: props.requestInit,
-    requestHandler: props.requestHandler,
-    shouldFetchAsBlob: props.shouldFetchAsBlob,
-  });
   if (props.mode === 'modal') {
     window.addEventListener('keydown', handleKeyDown);
   } else if (rootRef.value) {
@@ -430,9 +410,8 @@ onBeforeUnmount(() => {
 });
 
 
-const fetcher = computed(() =>
-  createFetcher({ requestInit: props.requestInit, requestHandler: props.requestHandler }),
-);
+// 组件层不再接受 requestInit / requestHandler：下载 fetcher 只做普通请求
+const fetcher = computed(() => createFetcher());
 const handleDownload = async () => {
   const file = currentFile.value;
   if (!file) return;

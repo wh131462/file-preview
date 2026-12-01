@@ -9,7 +9,6 @@ import type {
   RequestInitFactory,
   RequestOptions,
   Fetcher,
-  ShouldFetchAsBlob,
   FileContent,
   FileLoader,
   Locale,
@@ -32,7 +31,6 @@ export type {
   RequestInitFactory,
   RequestOptions,
   Fetcher,
-  ShouldFetchAsBlob,
   FileContent,
   FileLoader,
 };

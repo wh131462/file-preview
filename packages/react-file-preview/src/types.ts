@@ -10,7 +10,6 @@ export type {
   RequestInitFactory,
   RequestOptions,
   Fetcher,
-  ShouldFetchAsBlob,
   FileContent,
   FileLoader,
 } from '@eternalheart/file-preview-core';

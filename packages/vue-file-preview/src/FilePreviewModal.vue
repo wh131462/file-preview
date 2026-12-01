@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, toRef, getCurrentInstance, onMounted, onUpdated, onBeforeUnmount } from 'vue';
-import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewErrorPayload, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
+import type { PreviewFile, PreviewFileInput, EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, FileLoader, PreviewErrorPayload, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
 import type { CustomRenderer } from './types';
 import FilePreviewContent from './FilePreviewContent.vue';
 import { useScrollLock } from './composables/useScrollLock';
@@ -21,12 +21,6 @@ interface Props {
   theme?: Theme;
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile?: FileLoader;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit?: RequestInitFactory;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler?: RequestHandler;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob?: ShouldFetchAsBlob;
   /** 自定义下载回调；不传时库内默认通过 fetcher 拉 Blob 触发下载 */
   onDownload?: (file: PreviewFile) => void | Promise<void>;
   /** 是否显示关闭按钮，默认根据 mode 决定（modal: true） */
@@ -56,9 +50,6 @@ const props = withDefaults(defineProps<Props>(), {
   headless: false,
   theme: 'dark',
   loadFile: undefined,
-  requestInit: undefined,
-  requestHandler: undefined,
-  shouldFetchAsBlob: undefined,
   onDownload: undefined,
   showClose: undefined,
   showDownload: true,
@@ -154,9 +145,6 @@ const handleWheel = (e: WheelEvent) => e.stopPropagation();
               :headless="headless"
               :theme="theme"
               :load-file="loadFile"
-              :request-init="requestInit"
-              :request-handler="requestHandler"
-              :should-fetch-as-blob="shouldFetchAsBlob"
               :on-download="onDownload"
               :on-close="() => emit('close')"
               :show-close="showClose"

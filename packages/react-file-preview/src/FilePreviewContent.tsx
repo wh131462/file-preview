@@ -11,7 +11,7 @@ import { getFileType, createFetcher, createTranslator, resolveShowClose, resolve
 import { LocaleProvider, useLocale, useTranslator } from './i18n/LocaleContext';
 import { ThemeProvider } from './ThemeContext';
 import type { PreviewFileInput, CustomRenderer, CustomRendererContext } from './types';
-import type { CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, PreviewErrorPayload, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
+import type { CustomRendererEventPayload, PreviewFile, PreviewErrorPayload, PreviewRenderedPayload } from '@eternalheart/file-preview-core';
 import { normalizeFiles } from './utils/fileNormalizer';
 import { RequestProvider, useResolvedUrl } from './RequestContext';
 import { usePreviewEventsChannel, PreviewEventsProvider } from './PreviewEventsContext';
@@ -58,20 +58,6 @@ export type PreviewLegacyErrorHandler = (error: Error, errorInfo: React.ErrorInf
 
 export type PreviewErrorHandler = PreviewErrorPayloadHandler | PreviewLegacyErrorHandler;
 
-const DEPRECATED_REQUEST_PROPS = ['requestInit', 'requestHandler', 'shouldFetchAsBlob'] as const;
-let deprecatedRequestWarningShown = false;
-
-/** 过渡期提示：旧鉴权参数已废弃，1.8.0 移除。 */
-function warnDeprecatedRequestProps(used: Partial<Record<(typeof DEPRECATED_REQUEST_PROPS)[number], unknown>>): void {
-  if (deprecatedRequestWarningShown) return;
-  const names = DEPRECATED_REQUEST_PROPS.filter((name) => used[name] !== undefined);
-  if (names.length === 0) return;
-  deprecatedRequestWarningShown = true;
-  console.warn(
-    `[file-preview] ${names.map((name) => `\`${name}\``).join('、')} 已废弃，将在 1.8.0 移除；请改用 \`loadFile\`（简单场景可用 \`withHeaders\`）。`,
-  );
-}
-
 export interface FilePreviewContentProps {
   files: PreviewFileInput[];
   currentIndex: number;
@@ -87,12 +73,6 @@ export interface FilePreviewContentProps {
   onCustomEvent?: (event: CustomRendererEventPayload) => void;
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile?: FileLoader;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit?: RequestInitFactory;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler?: RequestHandler;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob?: ShouldFetchAsBlob;
   onDownload?: (file: PreviewFile) => void;
   /**
    * 加载/渲染失败回调。
@@ -131,16 +111,12 @@ export const FilePreviewContent = forwardRef<
   PreviewRendererAccessor,
   FilePreviewContentProps
 >((props, ref) => {
-  const { loadFile, requestInit, requestHandler, shouldFetchAsBlob } = props;
+  const { loadFile } = props;
   // 请求层错误出口：RequestProvider 在上层创建 fetcher，Inner 负责绑定事件通道
   const requestErrorRef = useRef<((url: string, error: unknown) => void) | null>(null);
   const handleRequestError = useCallback((url: string, error: unknown) => {
     requestErrorRef.current?.(url, error);
   }, []);
-
-  useEffect(() => {
-    warnDeprecatedRequestProps({ requestInit, requestHandler, shouldFetchAsBlob });
-  }, [requestInit, requestHandler, shouldFetchAsBlob]);
 
   // 渲染器 accessor 由 Inner 创建；外层只做转发，保证句柄稳定
   const accessorRef = useRef<PreviewRendererAccessor | null>(null);
@@ -151,13 +127,7 @@ export const FilePreviewContent = forwardRef<
   useImperativeHandle(ref, () => accessorProxy, [accessorProxy]);
 
   return (
-    <RequestProvider
-      loadFile={loadFile}
-      requestInit={requestInit}
-      requestHandler={requestHandler}
-      shouldFetchAsBlob={shouldFetchAsBlob}
-      onRequestError={handleRequestError}
-    >
+    <RequestProvider loadFile={loadFile} onRequestError={handleRequestError}>
       <FilePreviewContentInner
         {...props}
         requestErrorRef={requestErrorRef}
@@ -200,10 +170,7 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
   showNavigation = true,
   loopNavigation = false,
   emptyHint,
-  requestInit,
-  requestHandler,
   loadFile,
-  shouldFetchAsBlob: _shouldFetchAsBlob,
 }) => {
   const parentLocale = useLocale();
   const parentT = useTranslator();
@@ -297,10 +264,7 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
     return rendererHub.onAny((event) => onRendererEventRef.current?.(event));
   }, [rendererHub, hasRendererEventListener]);
   // 下载走独立 fetcher：下载失败不属于预览加载失败，不能触发 onError
-  const downloadFetcher = useMemo(
-    () => createFetcher({ requestInit, requestHandler }),
-    [requestInit, requestHandler],
-  );
+  const downloadFetcher = useMemo(() => createFetcher(), []);
 
   // 宿主回调适配：兼容旧版 (error, errorInfo) 签名，只用于渲染阶段错误
   const notifyHost = useCallback((payload: PreviewErrorPayload) => {

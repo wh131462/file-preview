@@ -379,7 +379,7 @@ export class EpubRenderer implements RendererHandle {
     try {
       const url = this.url();
       // 统一经库内 fetcher 取数：网络 / CORS / 混合内容失败会被包装成
-      // PreviewRequestError（request 阶段），同时兼容 requestHandler / loadFile
+      // PreviewRequestError（request 阶段）；鉴权场景由宿主 loadFile 提供 Blob/直链
       const fetcher = this.request?.fetcher() ?? ((u: string, init?: RequestInit) => fetch(u, init));
       const resp = await fetcher(url);
       if (!resp.ok) {

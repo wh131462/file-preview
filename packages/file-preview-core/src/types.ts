@@ -129,13 +129,6 @@ export interface RequestOptions {
  */
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
-/**
- * 是否对该文件先 fetch 成 Blob 再生成 blob: URL 喂给底层渲染器。
- * 命中后所有 src 类（image/video/audio/pdf）都走 fetcher，能复用鉴权头。
- *
- * @deprecated 将在 1.8.0 移除；请改用 `FileLoader`（`loadFile` prop）。
- */
-export type ShouldFetchAsBlob = (file: PreviewFile) => boolean;
 
 /**
  * `FileLoader` 的返回值：

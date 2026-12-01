@@ -3,7 +3,7 @@ import { PreviewFileInput, CustomRenderer } from './types';
 import { FilePreviewContent } from './FilePreviewContent';
 import type { PreviewErrorHandler } from './FilePreviewContent';
 import { useThemeMode } from './hooks';
-import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, RequestHandler, RequestInitFactory, ShouldFetchAsBlob, FileLoader, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
+import type { EmptyHintMode, Locale, Messages, Theme, CustomRendererEventPayload, PreviewFile, FileLoader, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, RendererHooks, RendererProps } from '@eternalheart/file-preview-core';
 import { createAccessorProxy } from './RendererBridgeContext';
 
 interface FilePreviewEmbedProps {
@@ -29,12 +29,6 @@ interface FilePreviewEmbedProps {
   onCustomEvent?: (event: CustomRendererEventPayload) => void;
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile?: FileLoader;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit?: RequestInitFactory;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler?: RequestHandler;
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob?: ShouldFetchAsBlob;
   /** 自定义下载回调；不传时库内默认通过 fetcher 拉 Blob 触发下载 */
   onDownload?: (file: PreviewFile) => void | Promise<void>;
   /** 关闭回调 */
@@ -76,9 +70,6 @@ export const FilePreviewEmbed = forwardRef<PreviewRendererAccessor, FilePreviewE
   theme = 'dark',
   onCustomEvent,
   loadFile,
-  requestInit,
-  requestHandler,
-  shouldFetchAsBlob,
   onDownload,
   onClose,
   showClose,
@@ -119,9 +110,6 @@ export const FilePreviewEmbed = forwardRef<PreviewRendererAccessor, FilePreviewE
           theme={theme}
           onCustomEvent={onCustomEvent}
           loadFile={loadFile}
-          requestInit={requestInit}
-          requestHandler={requestHandler}
-          shouldFetchAsBlob={shouldFetchAsBlob}
           onDownload={onDownload}
           onError={onError}
           onRendered={onRendered}

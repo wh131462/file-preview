@@ -251,7 +251,7 @@ export const EpubRenderer = forwardRef<EpubRendererHandle, EpubRendererProps>(
         reporter.begin(url);
         try {
           // 统一经库内 fetcher 取数：网络 / CORS / 混合内容失败会被包装成
-          // PreviewRequestError（request 阶段），同时兼容 requestHandler / loadFile
+          // PreviewRequestError（request 阶段）；鉴权场景由宿主 loadFile 提供 Blob/直链
           const resp = await fetcher(url);
           if (!resp.ok) {
             throw new PreviewRequestError(

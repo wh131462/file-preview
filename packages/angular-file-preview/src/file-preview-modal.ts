@@ -20,9 +20,6 @@ import type {
   PreviewRenderedPayload,
   PreviewFile,
   PreviewFileInput,
-  RequestHandler,
-  RequestInitFactory,
-  ShouldFetchAsBlob,
   Theme,
   RendererController,
   RendererEvent,
@@ -58,9 +55,6 @@ import { createSystemDarkSignal, resolveTheme } from './di/theme-mode';
               [headless]="headless()"
               [theme]="theme()"
               [loadFile]="loadFile()"
-              [requestInit]="requestInit()"
-              [requestHandler]="requestHandler()"
-              [shouldFetchAsBlob]="shouldFetchAsBlob()"
               [onDownload]="onDownload()"
               [showClose]="showClose()"
               [showDownload]="showDownload()"
@@ -96,12 +90,6 @@ export class FilePreviewModal {
   theme = input<Theme>('dark');
   /** 统一取数入口：鉴权 / 签名场景下由宿主决定文件怎么取 */
   loadFile = input<FileLoader | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestInit = input<RequestInitFactory | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  requestHandler = input<RequestHandler | undefined>(undefined);
-  /** @deprecated 将在 1.8.0 移除；请改用 `loadFile` */
-  shouldFetchAsBlob = input<ShouldFetchAsBlob | undefined>(undefined);
   onDownload = input<((file: PreviewFile) => void | Promise<void>) | undefined>(undefined);
   showClose = input<boolean | undefined>(undefined);
   showDownload = input(true);

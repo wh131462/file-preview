@@ -1,6 +1,6 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { FilePreviewModal, FilePreviewEmbed, VERSION, SUPPORTED_FILE_TYPES } from '@eternalheart/react-file-preview';
-import type { PreviewFile, PreviewFileInput, Theme, CustomRenderer, CustomRendererEventPayload, PreviewErrorPayload, PreviewRenderedPayload } from '@eternalheart/react-file-preview';
+import type { PreviewFile, PreviewFileInput, Theme, CustomRenderer, CustomRendererEventPayload, PreviewErrorPayload, PreviewRenderedPayload, PreviewRendererAccessor, RendererEvent, XlsxController, XlsxSheetState } from '@eternalheart/react-file-preview';
 import type { Locale } from '@eternalheart/react-file-preview';
 import '@eternalheart/react-file-preview/style.css';
 import { FileText, Image, FileSpreadsheet, Video, Music, Upload, X, Package, BookOpen, Code, Settings, Sparkles, Link as LinkIcon } from 'lucide-react';
@@ -74,6 +74,45 @@ function App() {
   const [showEmbed, setShowEmbed] = useState(false); // 默认关闭嵌入模式
   const [uploadedFiles, setUploadedFiles] = useState<PreviewFile[]>([]);
   const [allFiles, setAllFiles] = useState<PreviewFileInput[]>([]);
+  // ── 渲染器事件演示：xlsx sheet 状态 + 命令式切换 ──
+  const embedPreviewRef = useRef<PreviewRendererAccessor | null>(null);
+  const [sheetState, setSheetState] = useState<XlsxSheetState | null>(null);
+  const [rendererEventLog, setRendererEventLog] = useState<string[]>([]);
+
+  const [nativeInstanceLog, setNativeInstanceLog] = useState<string[]>([]);
+  const embedNativeCleanupRef = useRef<(() => void) | null>(null);
+
+  /** 渲染器事件：所有事件都打印，xlsx 额外同步 sheet 状态 */
+  const handleRendererEvent = useCallback((event: RendererEvent) => {
+    console.log('[FilePreview renderer-event]', event);
+    const sheetSuffix = event.type === 'xlsx:sheet-change'
+      ? ` · ${(event.payload as XlsxSheetState).sheetName}`
+      : '';
+    setRendererEventLog((prev) => [`${event.type} (${event.source})${sheetSuffix}`, ...prev].slice(0, 6));
+    if (event.type === 'xlsx:sheet-change') {
+      setSheetState(event.payload as XlsxSheetState);
+    }
+  }, []);
+
+  // 原生实例代次变化：resize / 换文件重建时能看到 generation 递增
+  const setEmbedPreviewRef = useCallback((node: PreviewRendererAccessor | null) => {
+    embedNativeCleanupRef.current?.();
+    embedNativeCleanupRef.current = null;
+    embedPreviewRef.current = node;
+    if (!node) return;
+    console.log('[FilePreview renderer]', { rendererId: node.getRendererId() });
+    embedNativeCleanupRef.current = node.onNativeInstanceChange(({ renderer, generation }) => {
+      console.log('[FilePreview native-instance]', { renderer, generation });
+      setNativeInstanceLog((prev) => [`#${generation} ${renderer}`, ...prev].slice(0, 6));
+    });
+  }, []);
+
+  useEffect(() => () => embedNativeCleanupRef.current?.(), []);
+
+  const jumpToSheet = useCallback((sheetName: string) => {
+    const controller = embedPreviewRef.current?.getController<XlsxController>();
+    if (controller?.kind === 'xlsx') controller.setActiveSheet(sheetName);
+  }, []);
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -582,6 +621,7 @@ function App() {
               style={{ height: 520 }}
             >
               <FilePreviewEmbed
+                ref={setEmbedPreviewRef}
                 files={allFiles}
                 currentIndex={embedIndex}
                 onNavigate={(index) => {
@@ -599,8 +639,41 @@ function App() {
                 onCustomEvent={handleCustomEvent}
                 onError={handleError}
                 onRendered={handleRendered}
+                onRendererEvent={handleRendererEvent}
               />
             </div>
+
+            {/* 渲染器事件演示：所有事件都会打印，xlsx 额外提供 sheet 切换按钮 */}
+            {(rendererEventLog.length > 0 || nativeInstanceLog.length > 0) && (
+              <div className="mt-3 space-y-1.5 text-xs text-gray-300">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-gray-500">renderer-event：</span>
+                  {sheetState && sheetState.sheets.map((name, index) => (
+                    <button
+                      key={name}
+                      onClick={() => jumpToSheet(name)}
+                      className={[
+                        'px-2 py-1 rounded border transition-colors',
+                        index === sheetState.sheetIndex
+                          ? 'border-emerald-400 text-emerald-300 bg-emerald-400/10'
+                          : 'border-white/15 hover:border-white/40',
+                      ].join(' ')}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                  <span className="text-gray-500">
+                    {rendererEventLog.join(' | ') || '暂无事件（打开 xlsx 后切换 sheet 试试）'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-gray-500">native-instance：</span>
+                  <span className="text-gray-400 font-mono">
+                    {nativeInstanceLog.join(' | ') || '等待渲染器加载'}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -766,6 +839,7 @@ function App() {
         onCustomEvent={handleCustomEvent}
         onError={handleError}
         onRendered={handleRendered}
+        onRendererEvent={handleRendererEvent}
       />
     </div>
   );

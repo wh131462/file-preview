@@ -3,8 +3,11 @@ import {
   Component,
   DestroyRef,
   inject,
+  effect,
   input,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { NgClass, NgStyle } from '@angular/common';
 import {
@@ -21,6 +24,9 @@ import {
   type CustomRendererEventPayload,
   type PreviewErrorPayload,
   type PreviewRenderedPayload,
+  type RendererEvent,
+  type XlsxController,
+  type XlsxSheetState,
 } from '@eternalheart/angular-file-preview';
 import {
   FileText,
@@ -371,8 +377,40 @@ export class DemoRenderer {
                 (customEvent)="handleCustomEvent($event)"
                 (error)="handleError($event)"
                 (rendered)="handleRendered($event)"
+                (rendererEvent)="handleRendererEvent($event)"
               />
             </div>
+
+            <!-- 渲染器事件演示：sheet 切换事件 + 命令式切换 -->
+            @if (rendererEventLog().length > 0 || nativeInstanceLog().length > 0) {
+              <div class="mt-3 space-y-1.5 text-xs text-gray-300">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-gray-500">renderer-event：</span>
+                  @if (sheetState(); as state) {
+                    @for (name of state.sheets; track name; let i = $index) {
+                      <button
+                        (click)="jumpToSheet(name)"
+                        class="px-2 py-1 rounded border transition-colors"
+                        [ngClass]="i === state.sheetIndex
+                          ? 'border-emerald-400 text-emerald-300 bg-emerald-400/10'
+                          : 'border-white/15 hover:border-white/40'"
+                      >
+                        {{ name }}
+                      </button>
+                    }
+                  }
+                  <span class="text-gray-500">
+                    {{ rendererEventLog().join(' | ') || '暂无事件（打开 xlsx 后切换 sheet 试试）' }}
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-gray-500">native-instance：</span>
+                  <span class="text-gray-400 font-mono">
+                    {{ nativeInstanceLog().join(' | ') || '等待渲染器加载' }}
+                  </span>
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
@@ -558,6 +596,7 @@ export class DemoRenderer {
         (customEvent)="handleCustomEvent($event)"
         (error)="handleError($event)"
         (rendered)="handleRendered($event)"
+        (rendererEvent)="handleRendererEvent($event)"
       />
     </div>
   `,
@@ -590,6 +629,31 @@ export class AppComponent {
   readonly showEmbed = signal(false);
   readonly uploadedFiles = signal<PreviewFile[]>([]);
   readonly allFiles = signal<PreviewFileInput[]>([]);
+  // ── 渲染器事件演示：xlsx sheet 状态 + 命令式切换 ──
+  readonly embedPreview = viewChild(FilePreviewEmbed);
+  readonly sheetState = signal<XlsxSheetState | null>(null);
+  readonly rendererEventLog = signal<string[]>([]);
+  readonly nativeInstanceLog = signal<string[]>([]);
+  private stopNativeInstanceLog: (() => void) | null = null;
+
+  /** 渲染器事件：所有事件都打印，xlsx 额外同步 sheet 状态 */
+  handleRendererEvent(event: RendererEvent): void {
+    console.log('[FilePreview renderer-event]', event);
+    const sheetSuffix =
+      event.type === 'xlsx:sheet-change'
+        ? ` · ${(event.payload as XlsxSheetState).sheetName}`
+        : '';
+    this.rendererEventLog.update((prev) =>
+      [`${event.type} (${event.source})${sheetSuffix}`, ...prev].slice(0, 6),
+    );
+    if (event.type === 'xlsx:sheet-change') {
+      this.sheetState.set(event.payload as XlsxSheetState);
+    }
+  }
+
+  jumpToSheet(sheetName: string): void {
+    this.embedPreview()?.getController<XlsxController>()?.setActiveSheet(sheetName);
+  }
   readonly isDragging = signal(false);
   readonly urlInput = signal('');
   readonly showUrlInput = signal(false);
@@ -631,7 +695,28 @@ export class AppComponent {
   private readonly PANEL_GAP = 8;
 
   constructor() {
+    // 原生实例代次变化：resize / 换文件重建时能看到 generation 递增
+    effect(() => {
+      const preview = this.embedPreview();
+      untracked(() => {
+        this.stopNativeInstanceLog?.();
+        this.stopNativeInstanceLog = null;
+        if (!preview) return;
+        console.log('[FilePreview renderer]', { rendererId: preview.getRendererId() });
+        this.stopNativeInstanceLog = preview.onNativeInstanceChange(
+          ({ renderer, generation }) => {
+            console.log('[FilePreview native-instance]', { renderer, generation });
+            this.nativeInstanceLog.update((prev) =>
+              [`#${generation} ${renderer}`, ...prev].slice(0, 6),
+            );
+          },
+        );
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => {
+      this.stopNativeInstanceLog?.();
+      this.stopNativeInstanceLog = null;
       this.uploadedFiles().forEach((f: PreviewFile) => {
         if (f.file) URL.revokeObjectURL(f.url);
       });

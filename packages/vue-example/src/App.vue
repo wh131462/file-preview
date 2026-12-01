@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onUnmounted, h, defineComponent } from 'vue';
+import { ref, watch, onUnmounted, h, defineComponent } from 'vue';
 import {
   FilePreviewModal,
   FilePreviewEmbed,
@@ -14,6 +14,10 @@ import {
   type CustomRendererEventPayload,
   type PreviewErrorPayload,
   type PreviewRenderedPayload,
+  type PreviewRendererAccessor,
+  type RendererEvent,
+  type XlsxController,
+  type XlsxSheetState,
 } from '@eternalheart/vue-file-preview';
 import '@eternalheart/vue-file-preview/style.css';
 import {
@@ -132,6 +136,52 @@ const handleClose = (scope: 'modal' | 'embed') => {
 };
 const uploadedFiles = ref<PreviewFile[]>([]);
 const allFiles = ref<PreviewFileInput[]>([]);
+// ── 渲染器事件演示：xlsx sheet 状态 + 命令式切换 ──
+const embedPreviewRef = ref<PreviewRendererAccessor | null>(null);
+const sheetState = ref<XlsxSheetState | null>(null);
+const rendererEventLog = ref<string[]>([]);
+
+const nativeInstanceLog = ref<string[]>([]);
+let stopNativeInstanceLog: (() => void) | null = null;
+
+/** 渲染器事件：所有事件都打印，xlsx 额外同步 sheet 状态 */
+const handleRendererEvent = (event: RendererEvent) => {
+  // eslint-disable-next-line no-console
+  console.log('[FilePreview renderer-event]', event);
+  const sheetSuffix = event.type === 'xlsx:sheet-change'
+    ? ` · ${(event.payload as XlsxSheetState).sheetName}`
+    : '';
+  rendererEventLog.value = [
+    `${event.type} (${event.source})${sheetSuffix}`,
+    ...rendererEventLog.value,
+  ].slice(0, 6);
+  if (event.type === 'xlsx:sheet-change') {
+    sheetState.value = event.payload as XlsxSheetState;
+  }
+};
+
+// 原生实例代次变化：resize / 换文件重建时能看到 generation 递增
+onUnmounted(() => {
+  stopNativeInstanceLog?.();
+  stopNativeInstanceLog = null;
+});
+
+watch(embedPreviewRef, (preview) => {
+  stopNativeInstanceLog?.();
+  stopNativeInstanceLog = null;
+  if (!preview) return;
+  // eslint-disable-next-line no-console
+  console.log('[FilePreview renderer]', { rendererId: preview.getRendererId() });
+  stopNativeInstanceLog = preview.onNativeInstanceChange(({ renderer, generation }) => {
+    // eslint-disable-next-line no-console
+    console.log('[FilePreview native-instance]', { renderer, generation });
+    nativeInstanceLog.value = [`#${generation} ${renderer}`, ...nativeInstanceLog.value].slice(0, 6);
+  });
+}, { immediate: true });
+
+const jumpToSheet = (sheetName: string) => {
+  embedPreviewRef.value?.getController<XlsxController>()?.setActiveSheet(sheetName);
+};
 const isDragging = ref(false);
 let dragCounter = 0;
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -615,6 +665,7 @@ onUnmounted(() => {
           :style="{ height: '520px' }"
         >
           <FilePreviewEmbed
+            ref="embedPreviewRef"
             :files="allFiles"
             :current-index="embedIndex"
             :theme="theme"
@@ -627,7 +678,42 @@ onUnmounted(() => {
             @custom-event="handleCustomEvent"
             @error="handleError"
             @rendered="handleRendered"
+            @renderer-event="handleRendererEvent"
           />
+        </div>
+
+        <!-- 渲染器事件演示：所有事件都会打印，xlsx 额外提供 sheet 切换按钮 -->
+        <div
+          v-if="rendererEventLog.length > 0 || nativeInstanceLog.length > 0"
+          class="mt-3 space-y-1.5 text-xs text-gray-300"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-gray-500">renderer-event：</span>
+            <template v-if="sheetState">
+              <button
+                v-for="(name, index) in sheetState.sheets"
+                :key="name"
+                :class="[
+                  'px-2 py-1 rounded border transition-colors',
+                  index === sheetState.sheetIndex
+                    ? 'border-emerald-400 text-emerald-300 bg-emerald-400/10'
+                    : 'border-white/15 hover:border-white/40',
+                ]"
+                @click="jumpToSheet(name)"
+              >
+                {{ name }}
+              </button>
+            </template>
+            <span class="text-gray-500">
+              {{ rendererEventLog.join(' | ') || '暂无事件（打开 xlsx 后切换 sheet 试试）' }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-gray-500">native-instance：</span>
+            <span class="text-gray-400 font-mono">
+              {{ nativeInstanceLog.join(' | ') || '等待渲染器加载' }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -782,6 +868,7 @@ onUnmounted(() => {
       @custom-event="handleCustomEvent"
       @error="handleError"
       @rendered="handleRendered"
+      @renderer-event="handleRendererEvent"
     />
   </div>
 </template>

@@ -23,6 +23,14 @@ const requiredCoreExports = [
   'PreviewRequestError',
   'noopReporter',
   'resolveErrorStage',
+  'createRendererBridge',
+  'createNoopRendererBridge',
+  'createRendererEventHub',
+  'createNoopRendererEventHub',
+  'getRendererId',
+  'getSheetNames',
+  'resolveSheetIndex',
+  'buildSheetState',
 ];
 
 const requiredFrameworkTypes = [
@@ -43,6 +51,20 @@ const requiredFrameworkTypes = [
   'RequestInitFactory',
   'RequestOptions',
   'ShouldFetchAsBlob',
+  'RendererId',
+  'RendererEvent',
+  'RendererEventSource',
+  'NativeInstanceChange',
+  'SubscribeOptions',
+  'AttachContext',
+  'RendererBridgeSpec',
+  'RendererAttachHook',
+  'RendererHooks',
+  'RendererProps',
+  'RendererController',
+  'XlsxSheetState',
+  'XlsxController',
+  'PreviewRendererAccessor',
 ];
 
 const requiredFrameworkRuntime = ['PreviewRequestError', 'withHeaders'];

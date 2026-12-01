@@ -1,14 +1,10 @@
 # 鉴权与自定义请求
 
-当文件 URL 需要鉴权（`Authorization` header、cookie、签名头等），但 URL 本身**不能拼参数**时，推荐使用统一取数入口 `loadFile`：
+当文件 URL 需要鉴权（`Authorization` header、cookie、签名头等），但 URL 本身**不能拼参数**时，使用统一取数入口 `loadFile`：
 
-- `loadFile`（推荐，1.7.0+）：由宿主决定文件内容怎么拿，返回 `Blob` 或 `{ url }`
+- `loadFile`：由宿主决定文件内容怎么拿，返回 `Blob` 或 `{ url }`
 
-以下三个 props 已废弃，将在 **1.8.0** 移除，仅用于旧版本迁移：
-
-- `requestInit`：注入 headers / credentials 等
-- `requestHandler`：完全接管 fetch（如换成 axios）
-- `shouldFetchAsBlob`：让 image / video / audio / pdf 也走自定义请求
+自 **1.8.0** 起，`requestInit` / `requestHandler` / `shouldFetchAsBlob` 三个组件参数已移除；升级前请先按下文迁移表改用 `loadFile`。core 的 `createFetcher` 工具函数仍保留这三个选项，用于自定义渲染器等非组件场景。
 
 ## 推荐：loadFile
 
@@ -26,7 +22,7 @@ type FileLoader = (
 - 不传 `loadFile`：按 `file.url` 直连，公开文件零配置；
 - 返回 `Blob`：库内转 `blob:` URL 并负责释放，适合文档类、图片、小体积音视频；
 - 返回 `{ url }`：直接使用该 URL，生命周期由你管理，适合**预签名直链 / 大视频流式播放**；
-- 传入后库内不再对原始 URL 发请求，也不注入 `requestInit`；
+- 传入后库内不再对原始 URL 发请求，也不再向组件内部请求注入任何宿主鉴权配置；
 - 切换文件或卸载时 `ctx.signal` 会 abort，记得透传给 HTTP 客户端；
 - 库内对 `blob:` / `data:` 一律直接读取，不会交给自定义客户端或 handler。
 
@@ -72,28 +68,18 @@ readonly loadFile = async (file: PreviewFile, { signal }: { signal: AbortSignal 
 
 > 视频/音频建议返回 `{ url }` 直链，保留浏览器原生 Range 流式播放；返回 `Blob` 会整段下载后才起播，大文件慎用。
 
-### 旧参数迁移
+## 从旧参数迁移（1.8.0）
 
-| 旧写法 | 新写法 |
+| 旧写法（已移除） | 新写法 |
 |--------|--------|
 | `requestInit={{ headers }}` | `loadFile={withHeaders({ headers })}` |
 | `requestInit={async (url) => ...}` | `loadFile={async (file, { signal }) => ...}` |
 | `requestHandler={(url, init) => ...}` | `loadFile`（直接返回 `Blob` / `{ url }`） |
-| `shouldFetchAsBlob={(f) => ...}` | `loadFile` 内按 `file.type` / `file.size` 返回 `Blob` 或 `{ url: file.url }` |
+| `shouldFetchAsBlob={(f) => ...}` | 删除；`loadFile` 统一返回 `Blob`，src 类渲染器自动消费 `blob:` URL |
 
-## 工作机制（旧参数）
-
-组件内部所有 `fetch` 调用都经过同一个 fetcher：
-
-```
-调用方 init  ─┐
-              ├── 合并 ──> requestHandler  ──> Response
-requestInit ─┘             (或原生 fetch)
-```
-
-- 两个 init 合并时**调用方优先**，`headers` 走 `Headers` 合并语义
-- 没传 `requestHandler` 时退化为原生 `fetch`
-- 失败仍由 renderer 各自的错误 UI 显示
+::: warning 内部请求不再继承鉴权
+升级后，渲染器内部（docx / xlsx / pdf / zip 内嵌等）解析 URL 时使用普通 `fetch`，**不会**再继承旧参数里的 headers。依赖旧参数给 pdf.js / docx 注入鉴权的宿主，必须改用 `loadFile` 返回 `Blob`，否则会收到 401。
+:::
 
 ## 两类不同的 renderer
 
@@ -101,101 +87,6 @@ requestInit ─┘             (或原生 fetch)
 |------|----------|---------|---------|
 | **文档/文本类** | docx · doc · xlsx · xls · pptx · ppt · msg · zip · mobi · epub · markdown · json · csv · xml · subtitle · text | 用 fetch 拉到 ArrayBuffer / 文本再解析 | `loadFile` 返回 `Blob` 即可，无需额外配置 |
 | **src 类** | image · video · audio · pdf | 浏览器自己请求 `<img src>` / `<source>` / pdf.js url | 同样由 `loadFile` 统一接管；大视频建议返回 `{ url }` 保留流式播放 |
-
-## 旧写法 1：注入 Authorization（已废弃）
-
-最常见场景。`requestInit` 可以是固定对象，也可以是按 URL 异步返回的工厂：
-
-::: code-group
-
-```tsx [React - 静态对象]
-<FilePreviewModal
-  files={files}
-  currentIndex={0}
-  isOpen={open}
-  onClose={() => setOpen(false)}
-  requestInit={{
-    headers: { Authorization: `Bearer ${token}` },
-  }}
-  shouldFetchAsBlob={() => true}
-/>
-```
-
-```tsx [React - 动态工厂]
-<FilePreviewModal
-  // ...其他 props
-  requestInit={async (url) => ({
-    headers: { Authorization: `Bearer ${await getFreshToken()}` },
-  })}
-  shouldFetchAsBlob={() => true}
-/>
-```
-
-```vue [Vue]
-<FilePreviewModal
-  :files="files"
-  :current-index="0"
-  :is-open="open"
-  :request-init="() => ({ headers: { Authorization: `Bearer ${token}` } })"
-  :should-fetch-as-blob="() => true"
-  @close="open = false"
-/>
-```
-
-:::
-
-## 旧写法 2：换成 axios / 自定义客户端（已废弃）
-
-`requestHandler` 返回标准 `Response`，可以包装任何客户端：
-
-```tsx
-<FilePreviewModal
-  requestHandler={async (url, init) => {
-    const res = await axios.get(url, {
-      headers: init?.headers as Record<string, string>,
-      responseType: 'arraybuffer',
-      withCredentials: true,
-    })
-    return new Response(res.data, {
-      status: res.status,
-      headers: res.headers as HeadersInit,
-    })
-  }}
-  shouldFetchAsBlob={() => true}
-/>
-```
-
-`requestInit` 与 `requestHandler` 可同时存在，`requestInit` 会先合并到 init 再传给 handler。
-
-## 旧写法 3：仅文档类需要鉴权（已废弃）
-
-如果图片/音视频是公开的、只有 docx/xlsx 等文档类需要鉴权，**不传 `shouldFetchAsBlob`** 即可——文档类天然走 fetcher，src 类继续浏览器原生加载，audio/video 保留流式播放：
-
-```tsx
-<FilePreviewModal
-  requestInit={{ headers: { Authorization: `Bearer ${token}` } }}
-  // 不传 shouldFetchAsBlob → image/video/audio/pdf 行为不变
-/>
-```
-
-## blob 模式细节（旧参数）
-
-命中 `shouldFetchAsBlob(file) === true` 时：
-
-- 库内一次性把整个文件下载为 `Blob` → `URL.createObjectURL` → 喂给 renderer
-- 切换文件 / 组件卸载 / `file.url` 变化时，旧的 blob URL 自动 `revokeObjectURL`
-- audio/video 会**丢失浏览器原生的渐进式播放/seek 优化**，仅在文件较小或必须鉴权时启用
-
-::: tip 推荐策略
-按文件类型分别决定是否走 blob：
-
-```tsx
-shouldFetchAsBlob={(file) =>
-  file.type.startsWith('image/') || file.type === 'application/pdf'
-  // 让 audio/video 保留浏览器原生流式加载
-}
-```
-:::
 
 ## 完整示例
 
@@ -238,7 +129,7 @@ function AuthedPreview({ token }: { token: string }) {
 
 工具栏右上角的「下载」按钮、`Unsupported` 渲染器的下载按钮，都会触发统一的下载逻辑：
 
-- **默认行为**：库内复用已解析结果（`loadFile` 返回的 Blob / 直链）触发 `<a download>` 下载；如果上次 `loadFile` 解析失败（组件已回退到原始 URL），下载会**重新调用 `loadFile`** 取数，避免直接请求跨域 / 混合内容的原始地址；未配置 `loadFile` 时回退到 `requestInit` / `requestHandler` + fetcher。
+- **默认行为**：库内复用已解析结果（`loadFile` 返回的 Blob / 直链）触发 `<a download>` 下载；如果上次 `loadFile` 解析失败（组件已回退到原始 URL），下载会**重新调用 `loadFile`** 取数，避免直接请求跨域 / 混合内容的原始地址；未配置 `loadFile` 时回退到组件内部 fetcher（普通 `fetch`）。
 - **完全接管**：传 `onDownload`，库内只调用你的回调，不再做任何动作。
 
 ### 默认下载（推荐）
@@ -310,7 +201,7 @@ const fetcher = createFetcher({
 
 <FilePreviewModal
   files={files}
-  requestInit={{ headers: { Authorization: `Bearer ${token}` } }}
+  loadFile={withHeaders({ Authorization: `Bearer ${token}` })}
   onDownload={async (file) => {
     const start = performance.now()
     await downloadFileWithFetcher(file.url, file.name, fetcher)
@@ -339,7 +230,7 @@ const myRenderer: CustomRenderer = {
           tooltip: '下载',
           action: async () => {
             // 注：customRenderer 当前未暴露 fetcher，需自行构造；
-            // 或继续走顶层下载按钮（其行为已自动带鉴权）
+            // 顶层下载按钮默认使用普通 fetch，鉴权下载请通过 onDownload 自行实现
             const fetcher = createFetcher({
               requestInit: { headers: { Authorization: `Bearer ${getToken()}` } },
             })
@@ -359,6 +250,6 @@ const myRenderer: CustomRenderer = {
 
 ## 参考
 
-- [组件 API：requestInit / requestHandler / shouldFetchAsBlob](/api/components#requestinit)
-- [类型定义：RequestInitFactory / RequestHandler / ShouldFetchAsBlob](/api/types#请求与鉴权)
+- [组件 API：loadFile](/api/components#loadfile)
+- [类型定义：FileLoader / FileContent](/api/types#请求与鉴权)
 - [工具函数：createFetcher / fetchAsBlobUrl](/api/utils#createfetcher)

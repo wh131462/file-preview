@@ -325,7 +325,7 @@ console.log(pdfjs.version)
 
 ## createFetcher
 
-构造一个统一的 `fetcher`，库内 / 用户代码均可用它替代裸 `fetch` 以复用鉴权配置。组件层通常无需直接调用——旧参数 `requestInit` / `requestHandler` 会在内部调它（两者已废弃，1.8.0 移除；组件层请改用 `loadFile`）。仅在你自己实现 `customRenderer` 且需要拉取远程资源时才需要它。
+构造一个统一的 `fetcher`，库内 / 用户代码均可用它替代裸 `fetch` 以复用鉴权配置。组件层不再接受 `requestInit` / `requestHandler`（1.8.0 已移除），需要鉴权时请使用 `loadFile`；`createFetcher` 主要用于自定义渲染器等需要在组件外拉取资源的场景。
 
 ### 签名
 

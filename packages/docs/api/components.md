@@ -391,7 +391,7 @@ useEffect(() => {
 
 - **类型**: `(file: PreviewFile, ctx: { signal: AbortSignal }) => Promise<Blob | { url: string }>`
 - **必需**: 否
-- **描述**: 统一取数入口（1.7.0+）。鉴权 / 签名 / 自定义客户端场景下，由宿主决定文件内容怎么拿；库内不再对原始 URL 发起请求，也不注入 `requestInit`。
+- **描述**: 统一取数入口（1.7.0+）。鉴权 / 签名 / 自定义客户端场景下，由宿主决定文件内容怎么拿；库内不再对原始 URL 发起请求，也不向内部请求注入任何宿主鉴权配置。
   - 返回 `Blob`：库内转 `blob:` URL 并负责释放，适合文档类、图片、小体积音视频；
   - 返回 `{ url }`：直接使用该 URL，生命周期由调用方管理，适合预签名直链、大视频流式播放；
   - 切换文件或卸载时 `ctx.signal` 会 abort；
@@ -412,64 +412,12 @@ useEffect(() => {
 />
 ```
 
-#### requestInit
-
-- **状态**: **已废弃**，将在 1.8.0 移除；请改用 [`loadFile`](#loadfile)
-- **类型**: `RequestInit | (url: string) => RequestInit | Promise<RequestInit>`
-- **必需**: 否
-- **描述**: 自定义 `RequestInit`（或工厂函数）。库内所有 `fetch` 调用都会带上它，用于注入 `Authorization` / `credentials` 等鉴权信息。详见 [鉴权与自定义请求](/guide/authentication)。
-
-```tsx
-<FilePreviewModal
-  requestInit={(url) => ({
-    headers: { Authorization: `Bearer ${token}` },
-    credentials: 'include',
-  })}
-  ...
-/>
-```
-
-#### requestHandler
-
-- **状态**: **已废弃**，将在 1.8.0 移除；请改用 [`loadFile`](#loadfile)
-- **类型**: `(url: string, init?: RequestInit) => Promise<Response>`
-- **必需**: 否
-- **描述**: 完全接管库内 fetch。可用于把请求改走 axios / 你自己的 HTTP 客户端。与 `requestInit` 同时存在时，handler 接收已合并好的 init。
-
-```tsx
-<FilePreviewModal
-  requestHandler={async (url, init) => myHttpClient.fetch(url, init)}
-  ...
-/>
-```
-
-#### shouldFetchAsBlob
-
-- **状态**: **已废弃**，将在 1.8.0 移除；请改用 [`loadFile`](#loadfile)
-- **类型**: `(file: PreviewFile) => boolean`
-- **必需**: 否
-- **描述**: 返回 `true` 时，对应文件先用 `requestInit` / `requestHandler` 请求转为 `blob:` URL，再喂给 image / video / audio / pdf 等 src 类 renderer。这是让 `<img src>` / `<video src>` 等也复用鉴权头的唯一方式。库内自动管理 blob URL 生命周期。
-
-```tsx
-<FilePreviewModal
-  // 仅图片和 PDF 走 blob 模式；audio/video 保留浏览器流式加载
-  shouldFetchAsBlob={(file) =>
-    file.type.startsWith('image/') || file.type === 'application/pdf'
-  }
-  ...
-/>
-```
-
-::: warning audio/video 注意事项
-命中 `shouldFetchAsBlob` 的 audio/video 会被整段下载后一次性渲染，**丢失浏览器原生的渐进式播放/边下边播能力**。仅在文件较小或必须鉴权时启用。
-:::
-
 #### onDownload
 
 - **类型**: `(file: PreviewFile) => void | Promise<void>`
 - **必需**: 否
 - **描述**: 自定义下载回调。
-  - **不传**：库内默认复用已解析结果（`loadFile` 返回的 Blob / 直链）触发 `<a download>`；`loadFile` 上次解析失败时会重新调用一次 `loadFile` 再下载；未配置 `loadFile` 时回退到 `requestInit` / `requestHandler` + fetcher。
+  - **不传**：库内默认复用已解析结果（`loadFile` 返回的 Blob / 直链）触发 `<a download>`；`loadFile` 上次解析失败时会重新调用一次 `loadFile` 再下载；未配置 `loadFile` 时回退到组件内部 fetcher（普通 `fetch`）。
   - **传入**：完全接管下载行为，库内不再做任何 fetch / `<a>` 操作。可用于走自家下载中心、上报埋点等。
 
 ```tsx
@@ -583,9 +531,6 @@ function Panel() {
 | `rendererHooks` | `Record<RendererId, { attach }>` | ❌ | - | 宿主追加事件挂载，与内置 attach 共享事件通道 |
 | `onRendererEvent` | `(event: RendererEvent) => void` | ❌ | - | 渲染器事件出口（等价 `onAny`）；事件名 `${rendererId}:${name}` |
 | `loadFile` | `(file, ctx) => Promise<Blob \| { url: string }>` | ❌ | - | 统一取数入口；鉴权 / 签名 / 流媒体推荐使用 |
-| `requestInit` | `RequestInit \| (url) => RequestInit \| Promise<RequestInit>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
-| `requestHandler` | `(url, init?) => Promise<Response>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
-| `shouldFetchAsBlob` | `(file: PreviewFile) => boolean` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
 | `onDownload` | `(file: PreviewFile) => void \| Promise<void>` | ❌ | - | 自定义下载回调；不传时默认走 fetcher 拉 Blob 下载 |
 
 ::: tip 尺寸说明
@@ -682,9 +627,6 @@ function DetailPanel() {
 | `rendererHooks` | `Record<RendererId, { attach }>` | ❌ | - | 宿主追加事件挂载，与内置 attach 共享事件通道 |
 | `onRendererEvent` | `(event: RendererEvent) => void` | ❌ | - | 渲染器事件出口（等价 `onAny`）；事件名 `${rendererId}:${name}` |
 | `loadFile` | `(file, ctx) => Promise<Blob \| { url: string }>` | ❌ | - | 统一取数入口；鉴权 / 签名 / 流媒体推荐使用 |
-| `requestInit` | `RequestInit \| (url) => RequestInit \| Promise<RequestInit>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
-| `requestHandler` | `(url, init?) => Promise<Response>` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
-| `shouldFetchAsBlob` | `(file: PreviewFile) => boolean` | ❌ | - | **已废弃**，1.8.0 移除；改用 `loadFile` |
 | `onDownload` | `(file: PreviewFile) => void \| Promise<void>` | ❌ | - | 自定义下载回调 |
 
 **mode 差异:**

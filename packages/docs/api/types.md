@@ -252,7 +252,7 @@ function onCustomEvent(e: CustomRendererEventPayload) {
 
 以下类型用于配置库内请求行为，详见 [鉴权与自定义请求](/guide/authentication)。
 
-组件层推荐使用 `FileLoader`（`loadFile` prop）；`RequestInitFactory` / `RequestHandler` / `ShouldFetchAsBlob` 已废弃，将在 1.8.0 移除，仅 `createFetcher` 等工具函数继续使用。
+组件层只使用 `FileLoader`（`loadFile` prop）。`RequestInitFactory` / `RequestHandler` 仍保留，作为 `createFetcher` 等工具函数的入参类型，不再作为组件 props 暴露。
 
 ### FileContent
 
@@ -320,18 +320,6 @@ interface RequestOptions {
 ```
 
 传给 `createFetcher(options)` 的入参类型。`onRequestError` 在 handler / requestInit 抛出时同步回调原始异常，随后 fetcher 仍会抛出 `PreviewRequestError`；主动取消（`AbortError`）不算失败，不会回调，也不会被包装。
-
-### ShouldFetchAsBlob
-
-::: warning 已废弃
-将在 1.8.0 移除，请改用 `FileLoader`（`loadFile` prop）。
-:::
-
-```typescript
-type ShouldFetchAsBlob = (file: PreviewFile) => boolean
-```
-
-返回 `true` 时，该文件会先经 fetcher 拉成 `blob:` URL 再喂给 image / video / audio / pdf renderer。命中后 blob URL 生命周期由库内自动管理。
 
 ## 预览事件
 
@@ -452,7 +440,6 @@ import type {
   PdfConfigOptions,
   RequestInitFactory,
   RequestHandler,
-  ShouldFetchAsBlob,
 } from '@eternalheart/react-file-preview'
 
 // 使用示例

@@ -87,6 +87,24 @@ function hexColor(raw?: string): string | undefined {
   return undefined;
 }
 
+function relativeLuminance(hex: string): number {
+  const n = hex.replace('#', '');
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(n.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+/**
+ * 预览页固定白底：把接近白色的文字颜色收敛为黑色，避免白字白底不可见。
+ * 显式深色（正文/标题/链接）保持原样。
+ */
+function readableOnWhite(color: string | undefined): string | undefined {
+  if (!color) return undefined;
+  return relativeLuminance(color) > 0.82 ? '#000000' : color;
+}
+
 function mixToward(hex: string, toward: [number, number, number], amount: number): string {
   const n = hex.replace('#', '');
   const r = parseInt(n.slice(0, 2), 16);
@@ -240,7 +258,14 @@ function findStyleId(styles: Map<string, StyleRec>, name: string): string | unde
 }
 
 export function docxThemeToCssVars(theme: DocxTheme): Record<string, string> {
-  const style: Record<string, string> = { 'line-height': '1.8' };
+  // Word 默认正文为黑色，而预览页固定白底：必须显式声明 color。
+  // 否则深色主题宿主（body/容器为白字）会把白字继承进白底页面，整页文字不可见。
+  const baseColor = readableOnWhite(theme.color) ?? '#000000';
+  const style: Record<string, string> = {
+    'line-height': '1.8',
+    color: baseColor,
+    '--docx-color': baseColor,
+  };
   if (theme.font) {
     style['font-family'] = theme.font;
     style['--docx-font'] = theme.font;
@@ -249,19 +274,18 @@ export function docxThemeToCssVars(theme: DocxTheme): Record<string, string> {
     style['font-size'] = `${theme.size}pt`;
     style['--docx-size'] = `${theme.size}pt`;
   }
-  if (theme.color) {
-    style.color = theme.color;
-    style['--docx-color'] = theme.color;
-  }
   if (theme.titleFont) style['--docx-title-font'] = theme.titleFont;
   if (theme.titleSize) style['--docx-title-size'] = `${theme.titleSize}pt`;
-  if (theme.titleColor) style['--docx-title-color'] = theme.titleColor;
+  const titleColor = readableOnWhite(theme.titleColor);
+  if (titleColor) style['--docx-title-color'] = titleColor;
   if (theme.headingFont) style['--docx-heading-font'] = theme.headingFont;
   if (theme.heading1Size) style['--docx-h1-size'] = `${theme.heading1Size}pt`;
   if (theme.heading2Size) style['--docx-h2-size'] = `${theme.heading2Size}pt`;
   if (theme.heading3Size) style['--docx-h3-size'] = `${theme.heading3Size}pt`;
-  if (theme.heading3Color) style['--docx-h3-color'] = theme.heading3Color;
-  if (theme.linkColor) style['--docx-link'] = theme.linkColor;
+  const heading3Color = readableOnWhite(theme.heading3Color);
+  if (heading3Color) style['--docx-h3-color'] = heading3Color;
+  const linkColor = readableOnWhite(theme.linkColor);
+  if (linkColor) style['--docx-link'] = linkColor;
   return style;
 }
 

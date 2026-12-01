@@ -50,7 +50,6 @@ const requiredFrameworkTypes = [
   'RequestHandler',
   'RequestInitFactory',
   'RequestOptions',
-  'ShouldFetchAsBlob',
   'RendererId',
   'RendererEvent',
   'RendererEventSource',

@@ -1,12 +1,42 @@
-import { defineConfig } from 'vite';
-import { resolve } from 'path';
+import { defineConfig, type Plugin } from 'vite';
+import { resolve, join } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { existsSync, readdirSync, rmSync } from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+const OUT_DIR = resolve(__dirname, 'lib');
+
+/**
+ * emptyOutDir: false 会让历史 hash chunk 在 lib/ 堆积。
+ * 构建结束后只删除 lib/ 根目录中「本次未产出」的 JS 文件：
+ * 不动当前产物（不会与 ng-packagr watch 竞争），也不动 tsc 生成的 .d.ts。
+ */
+function pruneStaleChunks(): Plugin {
+  const emitted = new Set<string>();
+  return {
+    name: 'fp-core-prune-stale-chunks',
+    apply: 'build',
+    buildStart() {
+      emitted.clear();
+    },
+    generateBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) emitted.add(fileName);
+    },
+    closeBundle() {
+      if (!existsSync(OUT_DIR) || emitted.size === 0) return;
+      for (const name of readdirSync(OUT_DIR)) {
+        if (!/\.(js|mjs|cjs)$/.test(name) || emitted.has(name)) continue;
+        rmSync(join(OUT_DIR, name), { force: true });
+      }
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [pruneStaleChunks()],
   // Worker 独立 bundle（与主 bundle 分开 rollup）。
   // 主 bundle external 了 jpeg2000 / @cornerstonejs/codec-openjpeg；
   // Worker bundle 默认不继承 build.rollupOptions.external，所以这两个包会被打进 worker，
@@ -76,6 +106,6 @@ export default defineConfig({
     sourcemap: false,
     // Keep lib/*.d.ts (emitted by tsc). Wiping lib races ng-packagr watch.
     emptyOutDir: false,
-    outDir: 'lib',
+    outDir: OUT_DIR,
   },
 });

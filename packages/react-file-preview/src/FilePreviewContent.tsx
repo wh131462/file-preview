@@ -153,9 +153,9 @@ export const FilePreviewContent = forwardRef<
 
 interface FilePreviewContentInnerProps extends FilePreviewContentProps {
   /** 请求层错误出口，绑定到事件通道 */
-  requestErrorRef?: React.MutableRefObject<((url: string, error: unknown) => void) | null>;
+  requestErrorRef?: { current: ((url: string, error: unknown) => void) | null };
   /** 渲染器 accessor 出口，供外层 forwardRef 转发 */
-  accessorRef?: React.MutableRefObject<PreviewRendererAccessor | null>;
+  accessorRef?: { current: PreviewRendererAccessor | null };
 }
 
 const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({

@@ -96,7 +96,7 @@ export const AudioRenderer = forwardRef<RendererHandle, AudioRendererProps>(({ u
   const [isDragging, setIsDragging] = useState(false);
   const [dragTime, setDragTime] = useState(0);
   const volumeRef = useRef<HTMLDivElement>(null);
-  const volumeTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const volumeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const displayTime = isDragging ? dragTime : currentTime;
   const progress = duration > 0 ? displayTime / duration : 0;

@@ -1,23 +1,8 @@
-export default {
-  plugins: {
-    tailwindcss: {},
-    autoprefixer: {},
-    'postcss-prefix-selector': {
-      prefix: '.afp-root',
-      transform(prefix, selector, prefixedSelector) {
-        if (selector.includes('.afp-root')) return selector;
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createPostcssConfig } from '../../scripts/postcss-config.mjs';
 
-        if (selector === ':root') return prefix;
-
-        if (selector === 'body') return prefix;
-
-        if (selector.startsWith('body.vjs-') || selector.startsWith('.vjs-full-window')) return selector;
-
-        if (selector.startsWith('body ')) return prefix + ' ' + selector.slice(5);
-        if (selector.startsWith('body.')) return prefix + selector.slice(4);
-
-        return prefixedSelector;
-      },
-    },
-  },
-};
+export default createPostcssConfig({
+  prefix: 'afp',
+  fromDir: dirname(fileURLToPath(import.meta.url)),
+});

@@ -724,25 +724,21 @@ export class AppComponent {
   }
 
   handleCustomEvent(e: CustomRendererEventPayload): void {
-    // eslint-disable-next-line no-console
     console.log('[FilePreview custom-event]', e);
   }
 
   /** 加载/渲染失败事件：打印完整载荷便于验证 file/index/stage/error */
   handleError(payload: PreviewErrorPayload): void {
-    // eslint-disable-next-line no-console
     console.log('[FilePreview error]', payload);
   }
 
   /** 首屏内容就绪事件：打印 file/index/fileType/durationMs 便于验证 */
   handleRendered(payload: PreviewRenderedPayload): void {
-    // eslint-disable-next-line no-console
     console.log('[FilePreview rendered]', payload);
   }
 
   /** 导航事件：打印来源与索引，再更新对应 signal */
   handleNavigate(index: number, scope: 'modal' | 'embed'): void {
-    // eslint-disable-next-line no-console
     console.log('[FilePreview navigate]', { scope, index });
     if (scope === 'modal') this.currentFileIndex.set(index);
     else this.embedIndex.set(index);
@@ -750,7 +746,6 @@ export class AppComponent {
 
   /** 关闭事件：Modal 需要同时收起弹窗，Embed 仅打印 */
   handleClose(scope: 'modal' | 'embed'): void {
-    // eslint-disable-next-line no-console
     console.log('[FilePreview close]', { scope });
     if (scope === 'modal') this.isPreviewOpen.set(false);
   }

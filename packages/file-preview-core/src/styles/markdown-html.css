@@ -1,0 +1,230 @@
+/* Markdown 内容样式 — 全部走语义 token，主题切换由变量驱动 */
+.fp-root .markdown-body h1 {
+  font-size: 1.875rem;
+  font-weight: 600;
+  margin: 1.5rem 0 1rem 0;
+  color: var(--fp-fg-primary);
+}
+.fp-root .markdown-body h1:first-child { margin-top: 0; }
+
+.fp-root .markdown-body h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem 0;
+  color: var(--fp-fg-primary);
+}
+
+.fp-root .markdown-body h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem 0;
+  color: var(--fp-fg-primary);
+}
+
+.fp-root .markdown-body h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem 0;
+  color: var(--fp-fg-primary);
+}
+
+.fp-root .markdown-body p {
+  color: var(--fp-fg-secondary);
+  margin-bottom: 1rem;
+  line-height: 1.75;
+}
+
+.fp-root .markdown-body a {
+  color: var(--fp-accent-hover);
+  text-decoration: underline;
+  text-decoration-color: var(--fp-accent);
+}
+
+.fp-root .markdown-body a:hover {
+  color: var(--fp-accent);
+}
+
+.fp-root .markdown-body ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--fp-fg-secondary);
+}
+
+.fp-root .markdown-body ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--fp-fg-secondary);
+}
+
+.fp-root .markdown-body li {
+  line-height: 1.75;
+  margin-bottom: 0.25rem;
+}
+
+.fp-root .markdown-body blockquote {
+  border-left: 4px solid var(--fp-line-strong);
+  padding-left: 1rem;
+  color: var(--fp-fg-tertiary);
+  margin: 1rem 0;
+  font-style: italic;
+}
+
+.fp-root .markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  border: 1px solid var(--fp-line);
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.fp-root .markdown-body thead {
+  background: var(--fp-surface-1);
+}
+
+.fp-root .markdown-body th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fp-fg-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--fp-line);
+}
+
+.fp-root .markdown-body td {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--fp-fg-secondary);
+  border-bottom: 1px solid var(--fp-line-weak);
+}
+
+.fp-root .markdown-body tbody tr:hover {
+  background: var(--fp-surface-1);
+}
+
+.fp-root .markdown-body hr {
+  border-color: var(--fp-line);
+  margin: 1.5rem 0;
+}
+
+.fp-root .markdown-body img {
+  border-radius: 0.375rem;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem auto;
+  display: block;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.fp-root .markdown-body strong {
+  font-weight: 600;
+  color: var(--fp-fg-primary);
+}
+
+.fp-root .markdown-body em {
+  font-style: italic;
+}
+
+.fp-root .markdown-body del {
+  text-decoration: line-through;
+  color: var(--fp-fg-muted);
+}
+
+.fp-root .markdown-body code:not(pre code) {
+  background: var(--fp-surface-2);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--fp-fg-primary);
+  border: 1px solid var(--fp-line);
+}
+
+.fp-root .markdown-body pre {
+  margin: 1rem 0;
+  border-radius: 0.375rem;
+  border: 1px solid var(--fp-line-weak);
+  overflow: auto;
+  position: relative;
+  background-color: var(--fp-code-bg);
+}
+
+.fp-root .markdown-body pre code {
+  display: block;
+  padding: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--fp-code-fg);
+}
+
+.fp-root .markdown-body .code-block-wrapper {
+  position: relative;
+  margin: 1rem 0;
+}
+
+.fp-root .markdown-body .code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 1rem;
+  background: var(--fp-code-header);
+  border: 1px solid var(--fp-line-weak);
+  border-bottom: 0;
+  border-top-left-radius: 0.375rem;
+  border-top-right-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.fp-root .markdown-body .code-block-header > span {
+  /* header 在 light 主题下底色仍是 code-header (浅白半透明在浅底上显示)，
+     为保证对比度，header 字色固定走 code-fg（亮色） */
+  color: var(--fp-code-fg);
+  user-select: none;
+}
+
+.fp-root .markdown-body .code-block-wrapper pre {
+  margin: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: 0;
+}
+
+.fp-root .markdown-body .code-copy-btn {
+  background: transparent;
+  border: 0;
+  padding: 0.25rem;
+  color: var(--fp-code-fg);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.25rem;
+  transition: all 0.15s ease;
+  opacity: 0.6;
+}
+
+.fp-root .markdown-body .code-copy-btn:hover {
+  opacity: 1;
+  background: var(--fp-surface-2);
+}
+
+.fp-root .markdown-body .code-copy-float {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+  background: var(--fp-surface-2);
+  border: 1px solid var(--fp-line);
+}
+
+.fp-root .markdown-body .code-block-wrapper:hover .code-copy-float {
+  opacity: 0.85;
+}

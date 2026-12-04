@@ -1,0 +1,1583 @@
+/* 作用域内的 Tailwind CSS 变量声明 */
+.fp-root,
+.fp-root *,
+.fp-root ::before,
+.fp-root ::after {
+  --tw-border-spacing-x: 0;
+  --tw-border-spacing-y: 0;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  --tw-pan-x: ;
+  --tw-pan-y: ;
+  --tw-pinch-zoom: ;
+  --tw-scroll-snap-strictness: proximity;
+  --tw-gradient-from-position: ;
+  --tw-gradient-via-position: ;
+  --tw-gradient-to-position: ;
+  --tw-ordinal: ;
+  --tw-slashed-zero: ;
+  --tw-numeric-figure: ;
+  --tw-numeric-spacing: ;
+  --tw-numeric-fraction: ;
+  --tw-ring-inset: ;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #fff;
+  --tw-ring-color: rgb(59 130 246 / 0.5);
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+  --tw-blur: ;
+  --tw-brightness: ;
+  --tw-contrast: ;
+  --tw-grayscale: ;
+  --tw-hue-rotate: ;
+  --tw-invert: ;
+  --tw-saturate: ;
+  --tw-sepia: ;
+  --tw-drop-shadow: ;
+  --tw-backdrop-blur: ;
+  --tw-backdrop-brightness: ;
+  --tw-backdrop-contrast: ;
+  --tw-backdrop-grayscale: ;
+  --tw-backdrop-hue-rotate: ;
+  --tw-backdrop-invert: ;
+  --tw-backdrop-opacity: ;
+  --tw-backdrop-saturate: ;
+  --tw-backdrop-sepia: ;
+  --tw-contain-size: ;
+  --tw-contain-layout: ;
+  --tw-contain-paint: ;
+  --tw-contain-style: ;
+  box-sizing: border-box;
+}
+
+@keyframes fp-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 所有渲染器共用的加载指示器 */
+.fp-root .fp-renderer-spinner {
+  width: 3rem;
+  height: 3rem;
+  border: 4px solid var(--fp-line-strong);
+  border-top-color: var(--fp-spinner-head);
+  border-radius: 9999px;
+  animation: fp-spin 1s linear infinite;
+}
+
+.fp-root .fp-renderer-loading,
+.fp-root .fp-renderer-empty,
+.fp-root .fp-renderer-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--fp-fg-muted);
+}
+
+.fp-root .fp-renderer-loading-content,
+.fp-root .fp-renderer-empty-content,
+.fp-root .fp-renderer-error-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  padding: 1rem;
+  text-align: center;
+}
+
+.fp-root .fp-renderer-loading-text,
+.fp-root .fp-renderer-empty-text,
+.fp-root .fp-renderer-error-text {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--fp-fg-primary);
+}
+
+.fp-root .fp-renderer-error-detail {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--fp-fg-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.fp-root .fp-renderer-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--fp-surface-toolbar);
+  backdrop-filter: blur(4px);
+}
+
+/* 组件根元素基础样式 */
+.fp-root {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  tab-size: 4;
+  text-align: left;
+}
+
+/* 作用域化 Preflight Reset —— 防止父页面 CSS 污染 */
+.fp-root *,
+.fp-root ::before,
+.fp-root ::after {
+  border-width: 0;
+  border-style: solid;
+}
+
+.fp-root p,
+.fp-root h1,
+.fp-root h2,
+.fp-root h3,
+.fp-root h4,
+.fp-root h5,
+.fp-root h6,
+.fp-root ul,
+.fp-root ol,
+.fp-root li,
+.fp-root dl,
+.fp-root dt,
+.fp-root dd,
+.fp-root blockquote,
+.fp-root figure,
+.fp-root fieldset,
+.fp-root legend {
+  margin: 0;
+  padding: 0;
+}
+
+.fp-root h1,
+.fp-root h2,
+.fp-root h3,
+.fp-root h4,
+.fp-root h5,
+.fp-root h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.fp-root a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+.fp-root ul,
+.fp-root ol {
+  list-style: none;
+}
+
+.fp-root img,
+.fp-root video {
+  max-width: 100%;
+  height: auto;
+}
+
+.fp-root button,
+.fp-root [type='button'],
+.fp-root [type='reset'],
+.fp-root [type='submit'] {
+  -webkit-appearance: button;
+  background-color: transparent;
+  background-image: none;
+  cursor: pointer;
+}
+
+.fp-root input,
+.fp-root textarea,
+.fp-root select {
+  font-family: inherit;
+  font-size: 100%;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+
+.fp-root table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.fp-root pre,
+.fp-root code,
+.fp-root kbd,
+.fp-root samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 1em;
+}
+
+/* 作用域内滚动条样式 */
+.fp-root,
+.fp-root * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fp-scrollbar-thumb) var(--fp-scrollbar-track);
+}
+
+.fp-root ::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.fp-root ::-webkit-scrollbar-track {
+  background: var(--fp-scrollbar-track);
+  border-radius: 5px;
+}
+
+.fp-root ::-webkit-scrollbar-thumb {
+  background: var(--fp-scrollbar-thumb);
+  border-radius: 5px;
+}
+
+.fp-root ::-webkit-scrollbar-thumb:hover {
+  background: var(--fp-scrollbar-thumb-hover);
+}
+
+.fp-root ::-webkit-scrollbar-thumb:active {
+  background: var(--fp-scrollbar-thumb-active);
+}
+
+/* Light 主题滚动条 */
+.fp-root[data-theme="light"] ::-webkit-scrollbar-track {
+  background: var(--fp-scrollbar-track);
+}
+
+.fp-root[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: var(--fp-scrollbar-thumb);
+}
+
+.fp-root[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--fp-scrollbar-thumb-hover);
+}
+
+/* 音频播放器：紧凑、单色的媒体控件 */
+.fp-root .fp-audio-mark {
+  color: var(--fp-fg-secondary);
+  background: var(--fp-surface-2);
+  transition: color 160ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+.fp-root .fp-audio-mark-playing {
+  color: var(--fp-fg-primary);
+  background: var(--fp-surface-3);
+}
+
+.fp-root .fp-audio-control {
+  border: 0;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, filter 160ms ease;
+}
+
+.fp-root .fp-audio-control:hover {
+  filter: brightness(1.08);
+}
+
+.fp-root .fp-audio-control:focus-visible,
+.fp-root .audio-slider:focus-visible,
+.fp-root .volume-slider-vertical:focus-visible {
+  outline: 2px solid var(--fp-player-progress);
+  outline-offset: 2px;
+}
+
+/* 音频播放器进度条样式 */
+.fp-root .audio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  border-radius: 3px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+}
+
+.fp-root .audio-slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.fp-root .audio-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.fp-root .audio-slider::-moz-range-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: transparent;
+}
+
+.fp-root .audio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fp-player-progress);
+  cursor: pointer;
+  box-shadow: 0 2px 8px var(--fp-player-progress-glow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  margin-top: -4px;
+}
+
+.fp-root .audio-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fp-player-progress);
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 8px var(--fp-player-progress-glow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fp-root .audio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.25);
+  box-shadow: 0 4px 12px var(--fp-player-progress-glow);
+}
+
+.fp-root .audio-slider::-moz-range-thumb:hover {
+  transform: scale(1.25);
+  box-shadow: 0 4px 12px var(--fp-player-progress-glow);
+}
+
+.fp-root .audio-slider::-webkit-slider-thumb:active {
+  transform: scale(1.1);
+}
+
+.fp-root .audio-slider::-moz-range-thumb:active {
+  transform: scale(1.1);
+}
+
+/* 垂直音量滑块样式 */
+.fp-root .volume-slider-vertical {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.fp-root .volume-slider-vertical::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.fp-root .volume-slider-vertical::-moz-range-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.fp-root .volume-slider-vertical::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fp-player-progress);
+  cursor: pointer;
+  box-shadow: 0 2px 6px var(--fp-player-progress-glow);
+  transition: all 0.15s ease;
+  margin-top: -6px;
+}
+
+.fp-root .volume-slider-vertical::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fp-player-progress);
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px var(--fp-player-progress-glow);
+  transition: all 0.15s ease;
+}
+
+.fp-root .volume-slider-vertical::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  box-shadow: 0 3px 10px var(--fp-player-progress-glow);
+}
+
+.fp-root .volume-slider-vertical::-moz-range-thumb:hover {
+  transform: scale(1.2);
+  box-shadow: 0 3px 10px var(--fp-player-progress-glow);
+}
+
+/* Video.js controls: compact, monochrome player chrome */
+.fp-root .rfp-video-player.video-js {
+  color: #fff;
+  background: #000;
+  font-family: inherit;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-tech {
+  object-fit: contain;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-control-bar {
+  height: 60px;
+  padding: 16px 12px 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: linear-gradient(180deg, transparent 0%, rgb(0 0 0 / 0.78) 38%, rgb(0 0 0 / 0.96) 100%);
+  font-size: 12px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-progress-control {
+  position: absolute;
+  top: 0;
+  bottom: auto !important;
+  left: 12px;
+  right: 12px;
+  width: auto !important;
+  min-width: 0;
+  height: 8px !important;
+  margin: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-progress-holder {
+  width: 100%;
+  height: 2px;
+  margin: 0;
+  background: rgb(255 255 255 / 0.28);
+  transition: height 120ms ease;
+}
+
+/* 覆盖 Video.js 的默认 10px 外边距，使轨道与进度控件同宽 */
+.fp-root .rfp-video-player.video-js .vjs-progress-control .vjs-progress-holder {
+  margin: 0;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-progress-control:hover .vjs-progress-holder,
+.fp-root .rfp-video-player.video-js .vjs-progress-control:focus .vjs-progress-holder {
+  height: 4px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-play-progress,
+.fp-root .rfp-video-player.video-js .vjs-load-progress {
+  background: #fff;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-load-progress {
+  opacity: 0.32;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-play-progress:before {
+  content: '';
+  top: 50%;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.28);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-control {
+  width: 34px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  color: rgb(255 255 255 / 0.86);
+  border-radius: 6px;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-control:hover,
+.fp-root .rfp-video-player.video-js .vjs-control:focus {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-play-control {
+  margin-right: 2px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-button > .vjs-icon-placeholder {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-button > .vjs-icon-placeholder:before {
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  font-size: 20px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-time-control {
+  width: auto !important;
+  height: 36px;
+  min-width: auto;
+  padding: 0 3px;
+  color: rgb(255 255 255 / 0.72);
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-current-time,
+.fp-root .rfp-video-player.video-js .vjs-time-divider,
+.fp-root .rfp-video-player.video-js .vjs-duration {
+  display: block;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-time-divider {
+  padding: 0 1px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-panel {
+  width: 34px !important;
+  height: 36px;
+  margin: 0 6px 0 0;
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  transition: width 160ms ease, flex-basis 160ms ease;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-panel .vjs-mute-control {
+  flex: 0 0 34px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-panel .vjs-volume-control {
+  position: relative;
+  width: 0 !important;
+  height: 36px;
+  margin: 0;
+  flex: 0 0 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  transition: width 160ms ease, flex-basis 160ms ease, opacity 120ms ease;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:hover,
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:focus,
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal.vjs-slider-active {
+  width: 102px !important;
+  flex-basis: 102px;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:hover .vjs-volume-control,
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:focus .vjs-volume-control,
+.fp-root .rfp-video-player.video-js .vjs-volume-panel.vjs-volume-panel-horizontal.vjs-slider-active .vjs-volume-control {
+  width: 68px !important;
+  flex-basis: 68px;
+  opacity: 1;
+  visibility: visible;
+  overflow: visible;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-bar {
+  position: relative;
+  width: 48px;
+  height: 3px;
+  margin: 16px 10px 0;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-slider {
+  background: rgb(255 255 255 / 0.28);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-level {
+  height: 100%;
+  background: #fff;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-volume-level:before {
+  content: '';
+  top: 50%;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.28);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-fullscreen-control {
+  margin-left: auto;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-big-play-button {
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 50%;
+  background: rgb(8 8 8 / 0.78);
+  color: #fff;
+  font-size: 26px;
+  line-height: 56px;
+  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.fp-root .rfp-video-player.video-js .vjs-big-play-button .vjs-icon-placeholder:before {
+  inset: 0;
+  width: 56px;
+  height: 56px;
+  line-height: 56px;
+  text-align: center;
+}
+
+.fp-root .rfp-video-player.video-js:hover .vjs-big-play-button,
+.fp-root .rfp-video-player.video-js .vjs-big-play-button:focus {
+  border-color: #fff;
+  background: rgb(0 0 0 / 0.86);
+  transform: scale(1.04);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-menu-button-popup .vjs-menu {
+  bottom: 44px;
+  background: rgb(12 12 12 / 0.96);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 4px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-menu li {
+  padding: 7px 12px;
+  color: rgb(255 255 255 / 0.76);
+}
+
+.fp-root .rfp-video-player.video-js .vjs-menu li:hover,
+.fp-root .rfp-video-player.video-js .vjs-menu li.vjs-selected {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+.fp-root .pptx-wrapper,
+.fp-root .pptx-preview-wrapper {
+  overflow-y: initial !important;
+  font-family: initial;
+  font-size: initial;
+  line-height: initial;
+  color: initial;
+}
+
+.fp-root .pptx-wrapper a,
+.fp-root .pptx-preview-wrapper a {
+  color: initial;
+  text-decoration: initial;
+}
+
+.fp-root .pptx-wrapper h1,
+.fp-root .pptx-wrapper h2,
+.fp-root .pptx-wrapper h3,
+.fp-root .pptx-wrapper h4,
+.fp-root .pptx-wrapper h5,
+.fp-root .pptx-wrapper h6,
+.fp-root .pptx-preview-wrapper h1,
+.fp-root .pptx-preview-wrapper h2,
+.fp-root .pptx-preview-wrapper h3,
+.fp-root .pptx-preview-wrapper h4,
+.fp-root .pptx-preview-wrapper h5,
+.fp-root .pptx-preview-wrapper h6 {
+  font-size: initial;
+  font-weight: initial;
+}
+
+/* 隐藏滚动条样式 - 用于工具栏水平滚动 */
+.fp-root .scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.fp-root .scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* x-data-spreadsheet 样式覆盖 */
+.fp-root .xlsx-spreadsheet-container {
+  overflow: hidden;
+}
+
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-sheet {
+  overflow: hidden;
+}
+
+/* 隐藏底部栏的添加 Sheet 按钮（添加按钮是 li:first-child 的直接子 .x-spreadsheet-icon，更多按钮在 span 内不受影响） */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-menu > li:first-child > .x-spreadsheet-icon {
+  display: none;
+}
+
+/* 禁止双击重命名 Sheet、右键菜单 */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-menu > li {
+  pointer-events: auto;
+}
+
+/* 底部栏 "更多" 下拉移到最右侧 */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-menu {
+  display: flex;
+  width: 100%;
+  overflow: visible;
+  flex-wrap: nowrap;
+}
+
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-menu > li:first-child {
+  order: 999;
+  margin-left: auto;
+}
+
+/* 底部栏 sheet tabs 样式 */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar {
+  padding: 0 8px;
+  overflow: visible;
+}
+
+/* "更多" 下拉弹窗改为向左展开，防止溢出容器 */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-dropdown.top-left .x-spreadsheet-dropdown-content {
+  left: auto;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* 隐藏底部栏的右键菜单（删除 Sheet） */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-contextmenu {
+  display: none !important;
+}
+
+/* 自定义滚动条适配深色主题 */
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-scrollbar {
+  background-color: var(--fp-scrollbar-track);
+}
+
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.vertical > div,
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.horizontal > div {
+  background: var(--fp-scrollbar-thumb);
+  border-radius: 4px;
+  transition: background-color 120ms ease;
+}
+
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.vertical > div:hover,
+.fp-root .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.horizontal > div:hover {
+  background: var(--fp-scrollbar-thumb-hover);
+}
+
+/* Light 主题 xlsx 滚动条 */
+.fp-root[data-theme="light"] .xlsx-spreadsheet-container .x-spreadsheet-scrollbar {
+  background-color: var(--fp-scrollbar-track);
+}
+
+.fp-root[data-theme="light"] .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.vertical > div,
+.fp-root[data-theme="light"] .xlsx-spreadsheet-container .x-spreadsheet-scrollbar.horizontal > div {
+  background: var(--fp-scrollbar-thumb);
+}
+
+/* 移动端优化 */
+@media (max-width: 640px) {
+  .fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  .fp-root .xlsx-spreadsheet-container .x-spreadsheet-bottombar .x-spreadsheet-menu > li {
+    padding: 0 6px;
+    font-size: 12px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+}
+
+/* ============================================================
+ * 语义化主题 token (CSS 变量)
+ *
+ * 设计原则：renderer 不直接用 white / black / gray 字面色，
+ * 而是用 Tailwind 暴露的语义类（text-fg-primary、bg-surface-1 等），
+ * 这些语义类的真实颜色由下方变量定义。
+ *
+ * 主题切换只需替换 :root（这里是 .fp-root）上的变量值，
+ * class 不变。
+ *
+ * 命名约定：
+ *   --fp-fg-*       文字前景（primary > secondary > tertiary > muted > disabled）
+ *   --fp-surface-*  背景表面（数字越大越突出）
+ *   --fp-line-*     边框 / 分隔线
+ *   --fp-accent-*   品牌强调色
+ *   --fp-code-*     代码块（固定暗底，豁免主题切换）
+ *   --fp-media-bg   媒体画布（固定黑底，豁免主题切换）
+ *   --fp-spinner-*  加载指示器
+ * ============================================================ */
+
+/* 默认值（dark 主题 + 未指定主题时） */
+.fp-root {
+  /* 文字前景 */
+  --fp-fg-primary:    rgb(255 255 255 / 0.9);
+  --fp-fg-secondary:  rgb(255 255 255 / 0.75);
+  --fp-fg-tertiary:   rgb(255 255 255 / 0.6);
+  --fp-fg-muted:      rgb(255 255 255 / 0.4);
+  --fp-fg-disabled:   rgb(255 255 255 / 0.3);
+  --fp-fg-inverse:    rgb(23 23 23);
+
+  /* 表面背景层级 */
+  --fp-surface-1:        rgb(255 255 255 / 0.05);
+  --fp-surface-2:        rgb(255 255 255 / 0.1);
+  --fp-surface-3:        rgb(255 255 255 / 0.15);
+  --fp-surface-toolbar:  rgb(0 0 0 / 0.5);
+  --fp-surface-overlay:  rgb(0 0 0 / 0.8);
+  --fp-surface-nav:      rgb(0 0 0 / 0.4);
+  --fp-surface-nav-hover: rgb(0 0 0 / 0.6);
+
+  /* 边框 / 分隔 */
+  --fp-line-weak:    rgb(255 255 255 / 0.08);
+  --fp-line:         rgb(255 255 255 / 0.1);
+  --fp-line-strong:  rgb(255 255 255 / 0.2);
+  --fp-divide:       rgb(255 255 255 / 0.1);
+
+  /* 滚动条 */
+  --fp-scrollbar-track:      rgb(0 0 0 / 0.28);
+  --fp-scrollbar-thumb:      rgb(255 255 255 / 0.42);
+  --fp-scrollbar-thumb-hover: rgb(255 255 255 / 0.62);
+  --fp-scrollbar-thumb-active: rgb(255 255 255 / 0.72);
+
+  /* 品牌强调色 */
+  --fp-accent:        rgb(99 102 241);
+  --fp-accent-hover:  rgb(129 140 248);
+  --fp-accent-soft:   rgb(99 102 241 / 0.15);
+
+  /* 代码块（跟随主题切换）
+   * Dark：VSCode Dark Plus 风格（#1e1e1e）
+   * Light：GitHub Light 风格（#f6f8fa）
+   * 同时代码高亮主题（vscDarkPlus / vs）也需在 renderer 中切换 */
+  --fp-code-bg:       #1e1e1e;
+  --fp-code-fg:       rgb(255 255 255 / 0.85);
+  --fp-code-header:   rgb(255 255 255 / 0.08);
+  --fp-media-bg:      #000;
+
+  /* loading spinner */
+  --fp-spinner-track: rgb(255 255 255 / 0.2);
+  --fp-spinner-head:  rgb(255 255 255 / 0.85);
+  --fp-player-progress: rgb(255 255 255 / 0.92);
+  --fp-player-progress-glow: rgb(255 255 255 / 0.22);
+}
+
+/* Light 主题覆盖 */
+.fp-root[data-theme="light"] {
+  --fp-fg-primary:    rgb(23 23 23 / 0.9);
+  --fp-fg-secondary:  rgb(23 23 23 / 0.78);
+  --fp-fg-tertiary:   rgb(23 23 23 / 0.6);
+  --fp-fg-muted:      rgb(23 23 23 / 0.45);
+  --fp-fg-disabled:   rgb(23 23 23 / 0.3);
+  --fp-fg-inverse:    rgb(255 255 255);
+
+  --fp-surface-1:        rgb(0 0 0 / 0.04);
+  --fp-surface-2:        rgb(0 0 0 / 0.06);
+  --fp-surface-3:        rgb(0 0 0 / 0.1);
+  --fp-surface-toolbar:  rgb(255 255 255 / 0.8);
+  --fp-surface-overlay:  rgb(255 255 255 / 0.6);
+  --fp-surface-nav:      rgb(255 255 255 / 0.7);
+  --fp-surface-nav-hover: rgb(255 255 255 / 0.9);
+
+  --fp-line-weak:    rgb(0 0 0 / 0.06);
+  --fp-line:         rgb(0 0 0 / 0.1);
+  --fp-line-strong:  rgb(0 0 0 / 0.18);
+  --fp-divide:       rgb(0 0 0 / 0.08);
+
+  --fp-scrollbar-track:      rgb(0 0 0 / 0.08);
+  --fp-scrollbar-thumb:      rgb(0 0 0 / 0.32);
+  --fp-scrollbar-thumb-hover: rgb(0 0 0 / 0.5);
+  --fp-scrollbar-thumb-active: rgb(0 0 0 / 0.6);
+
+  --fp-spinner-track: rgb(0 0 0 / 0.1);
+  --fp-spinner-head:  rgb(23 23 23 / 0.85);
+  --fp-player-progress: rgb(23 23 23 / 0.92);
+  --fp-player-progress-glow: rgb(0 0 0 / 0.2);
+
+  /* 代码块在 light 下取 GitHub Light 风格 */
+  --fp-code-bg:       #f6f8fa;
+  --fp-code-fg:       rgb(36 41 47 / 0.95);
+  --fp-code-header:   rgb(0 0 0 / 0.04);
+  /* media-bg 仍保持 #000（视频/音频画布天然黑底，不切换） */
+}
+
+/* ============================================================
+ * 双列 Grid 行号布局（Text/Xml 渲染器使用）
+ *
+ * DOM 结构：
+ *   <div class="fp-code-block with-line-numbers [no-wrap]">
+ *     <span class="fp-code-gutter">1</span>
+ *     <span class="fp-code-line">...shiki HTML...</span>
+ *     <span class="fp-code-gutter">2</span>
+ *     <span class="fp-code-line">...</span>
+ *     ...
+ *   </div>
+ *
+ * 关键：
+ *   - Grid 两列：max-content（gutter） + 1fr（code）
+ *   - 同一逻辑行的 gutter 和 code 在同一 grid row → 高度自动同步
+ *   - border-right 画在每个 gutter cell 上，行间无 gap → 连续贯穿
+ * ============================================================ */
+
+.fp-root .fp-code-block {
+  background: var(--fp-code-bg);
+  color: var(--fp-code-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.fp-root .fp-code-block.with-line-numbers {
+  display: grid;
+  grid-template-columns: max-content minmax(20ch, 1fr);
+  align-content: start;
+  min-height: 100%;
+}
+
+.fp-root .fp-code-block.with-line-numbers.no-wrap {
+  grid-template-columns: max-content max-content;
+}
+
+.fp-root .fp-code-block.with-line-numbers > .fp-code-gutter {
+  padding-left: 1em;
+  padding-right: 1em;
+  text-align: right;
+  border-right: 1px solid var(--fp-line);
+  color: var(--fp-fg-disabled);
+  user-select: none;
+  white-space: nowrap;
+  min-width: 3.5em;
+}
+
+/* 占位行：撑满剩余高度，让 gutter border 延伸到底部 */
+.fp-root .fp-code-block.with-line-numbers > .fp-code-gutter-filler {
+  border-right: 1px solid var(--fp-line);
+  min-height: 1.5rem;
+}
+
+.fp-root .fp-code-block.with-line-numbers > .fp-code-line-filler {
+  min-height: 1.5rem;
+}
+
+.fp-root .fp-code-block.with-line-numbers > .fp-code-line {
+  padding-left: 1em;
+  padding-right: 1em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  min-height: 1.5em;
+  min-width: 0;
+}
+
+.fp-root .fp-code-block.with-line-numbers.no-wrap > .fp-code-line {
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* 首行：上 padding；占位 filler 提供底部呼吸 */
+.fp-root .fp-code-block.with-line-numbers > :nth-child(-n+2) {
+  padding-top: 1.5rem;
+}
+
+/* ============================================================
+ * 文档类渲染器容器响应式 padding（Docx、PDF）
+ * 宽屏时正常 padding (1.5rem)，挤压时逐渐减小至 0
+ *
+ * 计算逻辑：
+ * - 容器宽度 >= 894px: padding = 1.5rem (24px)
+ * - 容器宽度 <= 794px: padding = 0
+ * - 794px < 容器宽度 < 894px: 线性插值
+ *
+ * 公式: padding = max(0, (容器宽度 - 794) / (894 - 794) * 1.5rem)
+ *      简化: padding = max(0, (100cqw - 794px) / 100 * 1.5rem)
+ * ============================================================ */
+.fp-root .fp-docx-container,
+.fp-root .fp-pdf-container {
+  container-type: inline-size;
+  /* 使用 clamp 实现平滑过渡：最小0，最大1.5rem，中间线性变化 */
+  padding-top: clamp(0rem, calc((100cqw - 794px) / 100 * 1.5), 1.5rem);
+  padding-bottom: clamp(0rem, calc((100cqw - 794px) / 100 * 1.5), 1.5rem);
+  padding-left: clamp(0rem, calc((100cqw - 794px) / 100 * 1), 1rem);
+  padding-right: clamp(0rem, calc((100cqw - 794px) / 100 * 1), 1rem);
+}
+
+/* PDF 页面占位符：实际比例由 PDF 页面渲染时动态设置，不能写死为 A4 竖版 */
+.fp-root .fp-pdf-page-placeholder {
+  width: 100%;
+  max-width: 1200px;
+  min-height: 400px;
+}
+
+/* 降级方案：如果浏览器不支持 container queries，使用媒体查询分段 */
+@supports not (container-type: inline-size) {
+  .fp-root .fp-docx-container,
+  .fp-root .fp-pdf-container {
+    padding: 1.5rem 1rem;
+  }
+
+  @media (max-width: 893px) {
+    .fp-root .fp-docx-container,
+    .fp-root .fp-pdf-container {
+      padding: 1rem 0.5rem;
+    }
+  }
+
+  @media (max-width: 794px) {
+    .fp-root .fp-docx-container,
+    .fp-root .fp-pdf-container {
+      padding: 0;
+    }
+  }
+}
+
+/* ============================================================
+ * Legacy Office (.doc / .ppt)
+ * ============================================================ */
+
+.fp-root .fp-legacy-doc-paper {
+  width: 100%;
+  max-width: 794px;
+  background: #fff;
+  box-shadow: 0 4px 6px rgb(0 0 0 / 0.07), 0 10px 20px rgb(0 0 0 / 0.10);
+  padding: 48px 56px 56px;
+  line-height: 1.55;
+}
+
+.fp-root .legacy-doc__title {
+  margin: 0 0 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.fp-root .legacy-doc__heading {
+  margin: 1.6rem 0 0.65rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.fp-root .legacy-doc__p {
+  margin: 0 0 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fp-root .legacy-doc__p strong,
+.fp-root .legacy-doc__list strong {
+  font-weight: 700;
+}
+
+.fp-root .legacy-doc__link {
+  color: var(--doc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.fp-root .legacy-doc__list {
+  margin: 0 0 1.15rem;
+  padding-left: 1.5rem;
+}
+
+.fp-root .legacy-doc__list--toc {
+  list-style: decimal;
+  padding-left: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fp-root .legacy-doc__list--disc {
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fp-root .legacy-doc__list--emoji {
+  list-style: none;
+  margin: 0.35rem 0 1.15rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.fp-root .legacy-doc__emoji-item {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  column-gap: 0.55rem;
+  align-items: start;
+}
+
+.fp-root .legacy-doc__table-wrap {
+  margin: 0.65rem 0 1.4rem;
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.fp-root .legacy-doc__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fp-root .legacy-doc__table th,
+.fp-root .legacy-doc__table td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.fp-root .legacy-doc__table th {
+  background: #f5f7fa;
+  font-weight: 700;
+}
+
+.fp-root .ooxml-doc__title,
+.fp-root .fp-docx-container h1.ooxml-doc__title {
+  margin: 0 0 1.15rem;
+  line-height: 1.25;
+  font-family: var(--docx-title-font, var(--docx-heading-font, var(--docx-font)));
+  font-size: var(--docx-title-size);
+  color: var(--docx-title-color, var(--docx-color));
+  font-weight: 700;
+}
+
+.fp-root .ooxml-doc__heading,
+.fp-root .fp-docx-container h1,
+.fp-root .fp-docx-container h2,
+.fp-root .fp-docx-container h3 {
+  margin: 1.6rem 0 0.65rem;
+  line-height: 1.35;
+  font-family: var(--docx-heading-font, var(--docx-font));
+  font-weight: 700;
+}
+
+.fp-root .fp-docx-container h1,
+.fp-root .ooxml-doc__heading--h1 {
+  font-size: var(--docx-h1-size);
+  color: var(--docx-color);
+}
+
+.fp-root .fp-docx-container h2,
+.fp-root .ooxml-doc__heading--h2 {
+  font-size: var(--docx-h2-size);
+  color: var(--docx-color);
+}
+
+.fp-root .fp-docx-container h3,
+.fp-root .ooxml-doc__heading--h3 {
+  font-size: var(--docx-h3-size);
+  color: var(--docx-h3-color, var(--docx-color));
+}
+
+.fp-root .ooxml-doc__p,
+.fp-root .fp-docx-container p {
+  margin: 0 0 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fp-root .ooxml-doc__link,
+.fp-root .fp-docx-container a {
+  color: var(--docx-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.fp-root .ooxml-doc__list,
+.fp-root .fp-docx-container ul,
+.fp-root .fp-docx-container ol {
+  margin: 0 0 1.15rem;
+  padding-left: 1.5rem;
+}
+
+.fp-root .ooxml-doc__list--disc,
+.fp-root .fp-docx-container ul {
+  list-style: disc;
+}
+
+.fp-root .ooxml-doc__list--ordered,
+.fp-root .fp-docx-container ol {
+  list-style: decimal;
+}
+
+.fp-root .ooxml-doc__table-wrap,
+.fp-root .fp-docx-container table {
+  margin: 0.65rem 0 1.4rem;
+}
+
+.fp-root .ooxml-doc__table,
+.fp-root .fp-docx-container table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fp-root .ooxml-doc__table th,
+.fp-root .ooxml-doc__table td,
+.fp-root .fp-docx-container th,
+.fp-root .fp-docx-container td {
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid currentColor;
+}
+
+.fp-root .ooxml-doc__img,
+.fp-root .fp-docx-container img {
+  max-width: 100%;
+  height: auto;
+}
+
+.fp-root .fp-legacy-ppt-wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.fp-root .legacy-ppt {
+  --ppt-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  font-family: var(--ppt-font);
+}
+
+.fp-root .legacy-ppt__slide {
+  container-type: inline-size;
+  container-name: ppt-slide;
+  position: relative;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: var(--ppt-bg, var(--ppt-surface));
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 10px 28px rgb(16 24 40 / 0.1);
+}
+
+.fp-root .legacy-ppt__viewport {
+  width: 100%;
+  aspect-ratio: var(--ppt-ratio, 4 / 3);
+  position: relative;
+  overflow: hidden;
+}
+
+.fp-root .legacy-ppt__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ppt-bg, var(--ppt-surface));
+  display: flex;
+  align-items: stretch;
+}
+
+.fp-root .legacy-ppt__slide--positioned .legacy-ppt__canvas {
+  display: block;
+}
+
+.fp-root .legacy-ppt__frame { display: none; pointer-events: none; }
+
+.fp-root .legacy-ppt__content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 5.2cqi 6cqi 4.2cqi;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqi;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.fp-root .legacy-ppt__shape {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+}
+
+.fp-root .legacy-ppt__shape--image { z-index: 0; }
+
+.fp-root .legacy-ppt__shape--center {
+  align-items: center;
+  text-align: center;
+}
+
+.fp-root .legacy-ppt__shape--title {
+  overflow: visible;
+  font-weight: 700;
+  line-height: 1.12;
+  justify-content: flex-start;
+  z-index: 2;
+}
+
+.fp-root .legacy-ppt__shape--subtitle {
+  font-weight: 600;
+  line-height: 1.25;
+  justify-content: center;
+}
+
+.fp-root .legacy-ppt__shape--body {
+  line-height: 1.32;
+}
+
+.fp-root .legacy-ppt__shape--meta {
+  line-height: 1.2;
+}
+
+.fp-root .legacy-ppt__shape .legacy-ppt__title,
+.fp-root .legacy-ppt__shape .legacy-ppt__subtitle,
+.fp-root .legacy-ppt__shape .legacy-ppt__meta,
+.fp-root .legacy-ppt__shape .legacy-ppt__text,
+.fp-root .legacy-ppt__shape .legacy-ppt__list,
+.fp-root .legacy-ppt__shape .legacy-ppt__kicker {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  line-height: inherit;
+}
+
+.fp-root .legacy-ppt__slide--hero .legacy-ppt__canvas,
+.fp-root .legacy-ppt__slide--section .legacy-ppt__canvas {
+  background: var(--ppt-brand);
+}
+
+.fp-root .legacy-ppt__slide--positioned.legacy-ppt__slide--hero .legacy-ppt__canvas,
+.fp-root .legacy-ppt__slide--positioned.legacy-ppt__slide--section .legacy-ppt__canvas {
+  background: var(--ppt-bg, var(--ppt-surface));
+}
+
+.fp-root .legacy-ppt__slide--hero .legacy-ppt__frame {
+  display: block;
+  position: absolute;
+  inset: 7%;
+  border: 0.25cqi solid var(--ppt-on-brand);
+  z-index: 0;
+}
+
+.fp-root .legacy-ppt__slide--hero .legacy-ppt__content,
+.fp-root .legacy-ppt__slide--section .legacy-ppt__content {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.fp-root .legacy-ppt__slide--hero:not(.legacy-ppt__slide--positioned) .legacy-ppt__title,
+.fp-root .legacy-ppt__slide--section:not(.legacy-ppt__slide--positioned) .legacy-ppt__title {
+  color: var(--ppt-on-brand);
+  font-family: var(--ppt-title-font, var(--ppt-font));
+  font-size: var(--ppt-title-size);
+  font-weight: 700;
+  line-height: 1.08;
+  margin: 0;
+}
+
+.fp-root .legacy-ppt__slide--hero:not(.legacy-ppt__slide--positioned) .legacy-ppt__subtitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 11%;
+  margin: 0;
+  color: var(--ppt-on-brand);
+  font-family: var(--ppt-body-font, var(--ppt-font));
+  font-size: var(--ppt-body-size);
+  font-weight: 600;
+}
+
+.fp-root .legacy-ppt__slide--content:not(.legacy-ppt__slide--positioned) .legacy-ppt__title,
+.fp-root .legacy-ppt__slide--image:not(.legacy-ppt__slide--positioned) .legacy-ppt__title,
+.fp-root .legacy-ppt__slide--table:not(.legacy-ppt__slide--positioned) .legacy-ppt__title {
+  color: var(--ppt-title);
+  font-family: var(--ppt-title-font, var(--ppt-font));
+  font-size: var(--ppt-title-size);
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.fp-root .legacy-ppt__subtitle,
+.fp-root .legacy-ppt__meta {
+  margin: 0;
+}
+
+.fp-root .legacy-ppt__slide:not(.legacy-ppt__slide--positioned) .legacy-ppt__subtitle,
+.fp-root .legacy-ppt__slide:not(.legacy-ppt__slide--positioned) .legacy-ppt__meta,
+.fp-root .legacy-ppt__slide:not(.legacy-ppt__slide--positioned) .legacy-ppt__kicker,
+.fp-root .legacy-ppt__slide:not(.legacy-ppt__slide--positioned) .legacy-ppt__text,
+.fp-root .legacy-ppt__slide:not(.legacy-ppt__slide--positioned) .legacy-ppt__list {
+  color: var(--ppt-body);
+}
+
+.fp-root .legacy-ppt__text {
+  margin: 0;
+  font-size: var(--ppt-body-size);
+  line-height: 1.42;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fp-root .legacy-ppt__list {
+  margin: 0;
+  padding-left: 1.15em;
+  font-size: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18em;
+  height: 100%;
+}
+
+.fp-root .legacy-ppt__list li::marker { color: inherit; }
+.fp-root .legacy-ppt__shape--shadow {
+  text-shadow: 0.1em 0.1em 0.16em rgb(0 0 0 / 0.55);
+}
+.fp-root .legacy-ppt__list li[data-lvl="1"] { padding-left: 1.2em; list-style-type: circle; }
+.fp-root .legacy-ppt__list li[data-lvl="2"] { padding-left: 2.4em; list-style-type: square; }
+.fp-root .legacy-ppt__list li[data-lvl="3"],
+.fp-root .legacy-ppt__list li[data-lvl="4"] { padding-left: 3.6em; }
+.fp-root .legacy-ppt__list li.legacy-ppt__li--gap {
+  list-style: none;
+  flex: 1 1 auto;
+  min-height: 0.35em;
+  visibility: hidden;
+}
+
+.fp-root .legacy-ppt__shape--wash .legacy-ppt__image {
+  opacity: 0.28;
+}
+
+.fp-root .legacy-ppt__media {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fp-root .legacy-ppt__image {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.fp-root .legacy-ppt__shape--image .legacy-ppt__image {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.fp-root .legacy-ppt__gallery {
+  display: grid;
+  gap: 1.2cqi;
+  width: 100%;
+  height: 100%;
+}
+
+.fp-root .legacy-ppt__gallery--2,
+.fp-root .legacy-ppt__gallery--3,
+.fp-root .legacy-ppt__gallery--4 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.fp-root .legacy-ppt__shape--table .legacy-ppt__table-wrap,
+.fp-root .legacy-ppt__table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+}
+
+.fp-root .legacy-ppt__table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 1.55cqi;
+}
+
+.fp-root .legacy-ppt__shape--table .legacy-ppt__table {
+  font-size: min(6.2cqh, 2.3cqi);
+}
+
+.fp-root .legacy-ppt__table th,
+.fp-root .legacy-ppt__table td {
+  border: 0.12cqi solid color-mix(in srgb, var(--ppt-body) 22%, transparent);
+  padding: 0.7cqi 0.9cqi;
+  text-align: center;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ppt-body);
+}
+
+.fp-root .legacy-ppt__table th {
+  background: var(--ppt-brand);
+  color: var(--ppt-on-brand);
+  font-weight: 700;
+}
+
+.fp-root .legacy-ppt__table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--ppt-brand) 9%, var(--ppt-surface));
+}
+
+@media (max-width: 768px) {
+  .fp-root .fp-legacy-doc-paper {
+    padding: 28px 20px 36px;
+  }
+}

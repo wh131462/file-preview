@@ -56,10 +56,12 @@ export {
   createFetcher,
   fetchAsBlobUrl,
   downloadFileWithFetcher,
+  downloadPreviewFile,
   isInlineResourceUrl,
   resolveConsumableUrl,
   withHeaders,
 } from './utils/request';
+export type { DownloadPreviewFileOptions } from './utils/request';
 
 // 导出预览事件（加载/渲染失败上报）
 export {
@@ -223,3 +225,62 @@ export {
   buildSheetState,
 } from './utils/spreadsheetSheets';
 export type { NamedSheet } from './utils/spreadsheetSheets';
+
+// 导出框架无关控制器（事件通道 / 导航 / 图片视口与解码 / PDF 文档）
+export { createPreviewEventsChannel } from './controllers/previewEventsChannel';
+export type {
+  PreviewEventsContext,
+  PreviewEventsChannelOptions,
+  PreviewEventsChannel,
+} from './controllers/previewEventsChannel';
+export {
+  getPreviousIndex,
+  getNextIndex,
+  resolveKeyboardNavAction,
+} from './controllers/navigation';
+export type { KeyboardNavParams, KeyboardNavAction } from './controllers/navigation';
+export {
+  IMAGE_MIN_ZOOM,
+  IMAGE_MAX_ZOOM,
+  IMAGE_ZOOM_STEP,
+  IMAGE_WHEEL_STEP,
+  createImageViewportController,
+  getImageTransformCss,
+} from './controllers/imageViewportController';
+export type {
+  ImageSize,
+  ImagePosition,
+  ImageContainerBox,
+  ImageContainerRect,
+  ImageMeasurableContainer,
+  ImageTouchPoint,
+  ImageTouchEventLike,
+  ImageWheelEventLike,
+  ImageViewportState,
+  ImageViewportControllerOptions,
+  ImageViewportController,
+} from './controllers/imageViewportController';
+export { createImageDecodeController } from './controllers/imageDecodeController';
+export type {
+  ImageDecodeState,
+  ImageDecodeControllerDeps,
+  ImageDecodeController,
+} from './controllers/imageDecodeController';
+export {
+  PDF_MIN_ZOOM,
+  PDF_MAX_ZOOM,
+  PDF_ZOOM_STEP,
+  escapeHtmlText,
+  renderPdfOutlineHtml,
+  findActiveOutlineKey,
+  createPdfDocumentController,
+} from './controllers/pdfDocumentController';
+export type {
+  PdfOutlineItem,
+  PdfPageProxyLike,
+  PdfDocumentProxyLike,
+  PdfJsLike,
+  PdfDocumentState,
+  PdfDocumentControllerDeps,
+  PdfDocumentController,
+} from './controllers/pdfDocumentController';

@@ -1,9 +1,24 @@
 import { PreviewError } from '../i18n';
 import type { DecodeOptions } from '../loaders/types';
 import type { DecodeResponse } from './imageDecoder.worker';
-// 内联 Worker，避免 core 产物被上层 React/Vue 包再次打包时丢失相对资源路径。
-// @ts-ignore - Vite 虚拟模块，无类型声明
-import AdvancedImageDecoderWorker from './imageDecoder.worker?worker&inline';
+
+type WorkerFactory = () => Worker;
+
+// Worker 工厂按需动态加载：内联 Worker 体积大，不能进入主入口 chunk。
+let workerFactoryPromise: Promise<WorkerFactory> | null = null;
+
+function loadWorkerFactory(): Promise<WorkerFactory> {
+  if (!workerFactoryPromise) {
+    workerFactoryPromise = import('./imageDecoderWorkerFactory')
+      .then((m) => m.createImageDecoderWorker)
+      .catch((err) => {
+        // 加载失败（如 chunk 网络错误）不缓存，允许下次重试
+        workerFactoryPromise = null;
+        throw err;
+      });
+  }
+  return workerFactoryPromise;
+}
 
 /**
  * 应该使用 Worker 解码的 MIME 类型（耗时较长的格式）
@@ -40,10 +55,17 @@ export async function decodeInWorker(
   buffer: ArrayBuffer,
   options?: DecodeOptions
 ): Promise<Blob> {
+  let createWorker: WorkerFactory;
+  try {
+    createWorker = await loadWorkerFactory();
+  } catch (err: any) {
+    throw new PreviewError('image.worker_create_failed', undefined, err || new PreviewError('common.unknown_error'));
+  }
+
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
-      worker = new AdvancedImageDecoderWorker();
+      worker = createWorker();
     } catch (err: any) {
       reject(new PreviewError('image.worker_create_failed', undefined, err || new PreviewError('common.unknown_error')));
       return;

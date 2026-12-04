@@ -1,9 +1,11 @@
 import { PreviewError } from '../i18n';
 import { PreviewRequestError } from '../events';
+import { getFileType } from './fileType';
 import type {
   Fetcher,
   FileContent,
   FileLoader,
+  PreviewFile,
   RequestHandler,
   RequestInitFactory,
   RequestOptions,
@@ -202,5 +204,69 @@ export async function downloadFileWithFetcher(
   } finally {
     // 给浏览器一点时间触发下载再 revoke
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  }
+}
+
+export interface DownloadPreviewFileOptions {
+  file: PreviewFile;
+  resolvedUrl?: string;
+  loadFile?: FileLoader;
+  fetcher: Fetcher;
+  onDownload?: (file: PreviewFile) => void | Promise<void>;
+  signal?: AbortSignal;
+}
+
+/**
+ * 统一的预览文件下载入口：
+ * - 提供 `onDownload` 时直接交由宿主处理；
+ * - 否则在配置了 `loadFile` 时优先复用已解析的可用 URL，缺失或上次解析失败时重新调用 `loadFile`；
+ * - 最终通过独立 `fetcher` 下载，下载失败不触发预览 `onError`。
+ */
+export async function downloadPreviewFile({
+  file,
+  resolvedUrl,
+  loadFile,
+  fetcher,
+  onDownload,
+  signal,
+}: DownloadPreviewFileOptions): Promise<void> {
+  if (onDownload) {
+    await onDownload(file);
+    return;
+  }
+
+  // 与 useResolvedUrl / useLoader 保持一致：本地文件 / inline URL / 不支持类型不走 loadFile
+  const canUseLoader = !!loadFile
+    && !file.file
+    && !isInlineResourceUrl(file.url)
+    && getFileType(file) !== 'unsupported';
+
+  // resolvedUrl 回退成原始 URL 说明上次解析失败，此时不能直接下载原始 URL（混合内容 / 跨域）
+  const reusableUrl = canUseLoader && resolvedUrl && resolvedUrl !== file.url
+    ? resolvedUrl
+    : '';
+
+  let tempRevoke: (() => void) | null = null;
+  try {
+    let downloadUrl = reusableUrl;
+    if (!downloadUrl && canUseLoader && loadFile) {
+      // 未解析或上次解析失败：重新走 loadFile（宿主代理 / 鉴权逻辑）
+      const resolved = resolveConsumableUrl(
+        await loadFile(file, { signal: signal ?? new AbortController().signal }),
+      );
+      downloadUrl = resolved.url;
+      tempRevoke = resolved.revoke;
+    }
+    await downloadFileWithFetcher(
+      downloadUrl || resolvedUrl || file.url,
+      file.name,
+      fetcher,
+      signal ? { signal } : undefined,
+    );
+  } catch (err) {
+    if (isAbortError(err)) return;
+    console.error('[file-preview] download failed:', err);
+  } finally {
+    tempRevoke?.();
   }
 }

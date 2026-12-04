@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { resolveKeyboardNavAction } from '@eternalheart/file-preview-core';
 
 export interface UseKeyboardNavigationParams {
   mode: 'modal' | 'embed';
@@ -32,26 +33,17 @@ export function useKeyboardNavigation({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const { onNavigate, onClose } = handlersRef.current;
-
-      if (e.key === 'Escape' && mode === 'modal') {
-        onClose?.();
-      } else if (e.key === 'ArrowLeft' && totalFiles > 1) {
-        if (currentIndex > 0) {
-          onNavigate?.(currentIndex - 1);
-        } else if (loopNavigation) {
-          onNavigate?.(totalFiles - 1);
-        }
-      } else if (e.key === 'ArrowRight' && totalFiles > 1) {
-        if (currentIndex < totalFiles - 1) {
-          onNavigate?.(currentIndex + 1);
-        } else if (loopNavigation) {
-          onNavigate?.(0);
-        }
-      } else if (e.key === 'Home' && totalFiles > 0 && currentIndex !== 0) {
-        onNavigate?.(0);
-      } else if (e.key === 'End' && totalFiles > 0 && currentIndex !== totalFiles - 1) {
-        onNavigate?.(totalFiles - 1);
+      const action = resolveKeyboardNavAction(e.key, {
+        mode,
+        currentIndex,
+        totalFiles,
+        loopNavigation,
+      });
+      if (!action) return;
+      if (action.type === 'close') {
+        handlersRef.current.onClose?.();
+      } else {
+        handlersRef.current.onNavigate?.(action.index);
       }
     };
 

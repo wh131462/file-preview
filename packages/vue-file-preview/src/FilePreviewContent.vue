@@ -5,7 +5,10 @@ import {
   normalizeFiles,
   getFileType,
   createFetcher,
-  downloadFileWithFetcher,
+  downloadPreviewFile,
+  getPreviousIndex,
+  getNextIndex,
+  resolveKeyboardNavAction,
   resolveShowClose,
   type PreviewFile,
   type PreviewFileInput,
@@ -14,8 +17,6 @@ import {
   type Theme,
   type CustomRendererEventPayload,
   type FileLoader,
-  resolveConsumableUrl,
-  isInlineResourceUrl,
   type EmptyHintMode,
   type PreviewErrorPayload,
   type PreviewRenderedPayload,
@@ -310,9 +311,7 @@ const fileType = computed(() => (currentFile.value ? getFileType(currentFile.val
 
 // 从注册表中查找匹配当前 fileType 的内置渲染器
 const builtinRenderer = computed(() =>
-  BUILTIN_RENDERERS.find((r) => r.fileType === fileType.value) ??
-  (fileType.value === 'xls' ? BUILTIN_RENDERERS.find((r) => r.fileType === 'xlsx') : null) ??
-  null,
+  BUILTIN_RENDERERS.find((r) => r.fileType === fileType.value) ?? null,
 );
 
 // 计算传给内置渲染器的 props
@@ -352,44 +351,27 @@ provide('file-preview:custom-ctx', customCtx);
 
 // 键盘导航
 const navigatePrevious = () => {
-  const total = normalizedFiles.value.length;
-  if (total <= 1) return;
-  if (props.currentIndex > 0) {
-    emit('navigate', props.currentIndex - 1);
-  } else if (props.loopNavigation) {
-    emit('navigate', total - 1);
-  }
+  const prev = getPreviousIndex(props.currentIndex, normalizedFiles.value.length, props.loopNavigation);
+  if (prev !== null) emit('navigate', prev);
 };
 
 const navigateNext = () => {
-  const total = normalizedFiles.value.length;
-  if (total <= 1) return;
-  if (props.currentIndex < total - 1) {
-    emit('navigate', props.currentIndex + 1);
-  } else if (props.loopNavigation) {
-    emit('navigate', 0);
-  }
+  const next = getNextIndex(props.currentIndex, normalizedFiles.value.length, props.loopNavigation);
+  if (next !== null) emit('navigate', next);
 };
 
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.mode === 'modal') {
+  const action = resolveKeyboardNavAction(e.key, {
+    mode: props.mode,
+    currentIndex: props.currentIndex,
+    totalFiles: normalizedFiles.value.length,
+    loopNavigation: props.loopNavigation,
+  });
+  if (!action) return;
+  if (action.type === 'close') {
     emit('close');
-  } else if (e.key === 'ArrowLeft') {
-    navigatePrevious();
-  } else if (e.key === 'ArrowRight') {
-    navigateNext();
-  } else if (
-    e.key === 'Home' &&
-    normalizedFiles.value.length > 0 &&
-    props.currentIndex !== 0
-  ) {
-    emit('navigate', 0);
-  } else if (
-    e.key === 'End' &&
-    normalizedFiles.value.length > 0 &&
-    props.currentIndex !== normalizedFiles.value.length - 1
-  ) {
-    emit('navigate', normalizedFiles.value.length - 1);
+  } else {
+    emit('navigate', action.index);
   }
 };
 
@@ -412,39 +394,25 @@ onBeforeUnmount(() => {
 
 // 组件层不再接受 requestInit / requestHandler：下载 fetcher 只做普通请求
 const fetcher = computed(() => createFetcher());
+let downloadController: AbortController | null = null;
+onBeforeUnmount(() => {
+  downloadController?.abort();
+  downloadController = null;
+});
+
 const handleDownload = async () => {
   const file = currentFile.value;
   if (!file) return;
-  if (props.onDownload) {
-    await props.onDownload(file);
-    return;
-  }
-  // 与 useResolvedUrl 保持一致：本地文件 / inline URL / 不支持类型不走 loadFile
-  const canUseLoader = !!props.loadFile
-    && !file.file
-    && !isInlineResourceUrl(file.url)
-    && getFileType(file) !== 'unsupported';
-  // resolvedUrl 回退成原始 URL 说明上次解析失败，此时不能直接下载原始 URL（混合内容 / 跨域）
-  const reusableUrl = canUseLoader && resolvedUrl.value && resolvedUrl.value !== file.url
-    ? resolvedUrl.value
-    : '';
-  let tempRevoke: (() => void) | null = null;
-  try {
-    let downloadUrl = reusableUrl;
-    if (!downloadUrl && canUseLoader && props.loadFile) {
-      // 未解析或上次解析失败：重新走 loadFile（宿主代理 / 鉴权逻辑）
-      const resolved = resolveConsumableUrl(
-        await props.loadFile(file, { signal: new AbortController().signal }),
-      );
-      downloadUrl = resolved.url;
-      tempRevoke = resolved.revoke;
-    }
-    await downloadFileWithFetcher(downloadUrl || resolvedUrl.value || file.url, file.name, fetcher.value);
-  } catch (err) {
-    console.error('[file-preview] download failed:', err);
-  } finally {
-    tempRevoke?.();
-  }
+  downloadController?.abort();
+  downloadController = new AbortController();
+  await downloadPreviewFile({
+    file,
+    resolvedUrl: resolvedUrl.value,
+    loadFile: props.loadFile,
+    fetcher: fetcher.value,
+    onDownload: props.onDownload,
+    signal: downloadController.signal,
+  });
 };
 
 const showCloseButton = computed(() =>

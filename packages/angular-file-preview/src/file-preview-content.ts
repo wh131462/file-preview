@@ -12,10 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  downloadFileWithFetcher,
+  downloadPreviewFile,
   getFileType,
+  getNextIndex,
+  getPreviousIndex,
   isInlineResourceUrl,
   normalizeFiles,
+  resolveKeyboardNavAction,
   resolveShowClose,
   type Locale,
   type Messages,
@@ -190,6 +193,7 @@ export class FilePreviewContent {
   private resolveController: AbortController | null = null;
   /** 取数代次：切换文件后旧请求的结果 / 错误必须丢弃 */
   private resolvedUrlToken = 0;
+  private downloadController: AbortController | null = null;
   private unsubscribeToolbar: (() => void) | null = null;
   readonly rendererToolbarGroups = signal<ToolbarGroup[]>([]);
 
@@ -240,11 +244,7 @@ export class FilePreviewContent {
 
   readonly builtinConfig = computed(() => {
     const type = this.fileType();
-    return (
-      BUILTIN_RENDERERS.find((r) => r.fileType === type) ??
-      (type === 'xls' ? BUILTIN_RENDERERS.find((r) => r.fileType === 'xlsx') : null) ??
-      null
-    );
+    return BUILTIN_RENDERERS.find((r) => r.fileType === type) ?? null;
   });
 
   readonly builtinLoader = computed<RendererLoader | null>(() => this.builtinConfig()?.loader ?? null);
@@ -326,6 +326,8 @@ export class FilePreviewContent {
       this.cleanupSubscription();
       this.resolveController?.abort();
       this.resolveController = null;
+      this.downloadController?.abort();
+      this.downloadController = null;
       this.revokeBlob();
       this.events.setListener(null);
       this.events.setRenderedListener(null);
@@ -390,83 +392,41 @@ export class FilePreviewContent {
   async handleDownload(): Promise<void> {
     const file = this.currentFile();
     if (!file) return;
-    const custom = this.onDownload();
-    if (custom) {
-      await custom(file);
-      return;
-    }
-    // 与 useLoader 保持一致：本地文件 / inline URL / 不支持类型不走 loadFile
-    const canUseLoader = !!this.loadFile()
-      && !file.file
-      && !isInlineResourceUrl(file.url)
-      && this.fileType() !== 'unsupported';
-    // resolvedUrl 回退成原始 URL 说明上次解析失败，此时不能直接下载原始 URL（混合内容 / 跨域）
-    const reusableUrl = canUseLoader && this.resolvedUrl() && this.resolvedUrl() !== file.url
-      ? this.resolvedUrl()
-      : '';
-    let tempRevoke: (() => void) | null = null;
-    try {
-      let downloadUrl = reusableUrl;
-      if (!downloadUrl && canUseLoader) {
-        // 未解析或上次解析失败：重新走 loadFile（宿主代理 / 鉴权逻辑）
-        const resolved = await this.requestService.resolveWithLoader(
-          file,
-          new AbortController().signal,
-        );
-        downloadUrl = resolved.url;
-        tempRevoke = resolved.revoke;
-      }
-      await downloadFileWithFetcher(
-        downloadUrl || this.resolvedUrl() || file.url,
-        file.name,
-        this.requestService.downloadFetcher(),
-      );
-    } catch (err) {
-      console.error('[file-preview] download failed:', err);
-    } finally {
-      tempRevoke?.();
-    }
+    this.downloadController?.abort();
+    const controller = new AbortController();
+    this.downloadController = controller;
+    await downloadPreviewFile({
+      file,
+      resolvedUrl: this.resolvedUrl(),
+      loadFile: this.loadFile(),
+      fetcher: this.requestService.downloadFetcher(),
+      onDownload: this.onDownload(),
+      signal: controller.signal,
+    });
   }
 
   navigatePrevious(): void {
-    const total = this.normalizedFiles().length;
-    if (total <= 1) return;
-    if (this.currentIndex() > 0) {
-      this.navigate.emit(this.currentIndex() - 1);
-    } else if (this.loopNavigation()) {
-      this.navigate.emit(total - 1);
-    }
+    const prev = getPreviousIndex(this.currentIndex(), this.normalizedFiles().length, this.loopNavigation());
+    if (prev !== null) this.navigate.emit(prev);
   }
 
   navigateNext(): void {
-    const total = this.normalizedFiles().length;
-    if (total <= 1) return;
-    if (this.currentIndex() < total - 1) {
-      this.navigate.emit(this.currentIndex() + 1);
-    } else if (this.loopNavigation()) {
-      this.navigate.emit(0);
-    }
+    const next = getNextIndex(this.currentIndex(), this.normalizedFiles().length, this.loopNavigation());
+    if (next !== null) this.navigate.emit(next);
   }
 
   private handleKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && this.mode() === 'modal') {
+    const action = resolveKeyboardNavAction(e.key, {
+      mode: this.mode(),
+      currentIndex: this.currentIndex(),
+      totalFiles: this.normalizedFiles().length,
+      loopNavigation: this.loopNavigation(),
+    });
+    if (!action) return;
+    if (action.type === 'close') {
       this.close.emit();
-    } else if (e.key === 'ArrowLeft') {
-      this.navigatePrevious();
-    } else if (e.key === 'ArrowRight') {
-      this.navigateNext();
-    } else if (
-      e.key === 'Home' &&
-      this.normalizedFiles().length > 0 &&
-      this.currentIndex() !== 0
-    ) {
-      this.navigate.emit(0);
-    } else if (
-      e.key === 'End' &&
-      this.normalizedFiles().length > 0 &&
-      this.currentIndex() !== this.normalizedFiles().length - 1
-    ) {
-      this.navigate.emit(this.normalizedFiles().length - 1);
+    } else {
+      this.navigate.emit(action.index);
     }
   };
 

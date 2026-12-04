@@ -7,7 +7,21 @@ import React, {
   useEffect,
   useImperativeHandle,
 } from 'react';
-import { getFileType, createFetcher, createTranslator, resolveShowClose, resolveConsumableUrl, isInlineResourceUrl, type EmptyHintMode, type Locale, type Messages, type Translator, type Theme, downloadFileWithFetcher, type FileLoader } from '@eternalheart/file-preview-core';
+import {
+  getFileType,
+  createFetcher,
+  createTranslator,
+  resolveShowClose,
+  downloadPreviewFile,
+  getPreviousIndex,
+  getNextIndex,
+  type EmptyHintMode,
+  type Locale,
+  type Messages,
+  type Translator,
+  type Theme,
+  type FileLoader,
+} from '@eternalheart/file-preview-core';
 import { LocaleProvider, useLocale, useTranslator } from './i18n/LocaleContext';
 import { ThemeProvider } from './ThemeContext';
 import type { PreviewFileInput, CustomRenderer, CustomRendererContext } from './types';
@@ -389,31 +403,16 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
   });
 
   const navigatePrevious = useCallback(() => {
-    if (!onNavigate || normalizedFiles.length <= 1) return;
-    if (currentIndex > 0) {
-      onNavigate(currentIndex - 1);
-    } else if (loopNavigation) {
-      onNavigate(normalizedFiles.length - 1);
-    }
+    if (!onNavigate) return;
+    const prev = getPreviousIndex(currentIndex, normalizedFiles.length, loopNavigation);
+    if (prev !== null) onNavigate(prev);
   }, [currentIndex, loopNavigation, normalizedFiles.length, onNavigate]);
 
   const navigateNext = useCallback(() => {
-    if (!onNavigate || normalizedFiles.length <= 1) return;
-    if (currentIndex < normalizedFiles.length - 1) {
-      onNavigate(currentIndex + 1);
-    } else if (loopNavigation) {
-      onNavigate(0);
-    }
+    if (!onNavigate) return;
+    const next = getNextIndex(currentIndex, normalizedFiles.length, loopNavigation);
+    if (next !== null) onNavigate(next);
   }, [currentIndex, loopNavigation, normalizedFiles.length, onNavigate]);
-
-  // 图片自动适应窗口（已禁用，改为手动点击"适应窗口"按钮）
-  // useImageAutoFit({
-  //   enabled: fileType === 'image',
-  //   naturalWidth: state.image.naturalWidth,
-  //   naturalHeight: state.image.naturalHeight,
-  //   containerRef: contentRef,
-  //   onZoomChange: (zoom) => dispatch({ type: 'SET_ZOOM', payload: zoom }),
-  // });
 
   // 自定义渲染器上下文
   const emitCustom = useCallback(
@@ -439,42 +438,22 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
     [emitCustom, t, resolvedTheme, locale, bridgeContextValue],
   );
 
+  const downloadAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadAbortRef.current?.abort(), []);
+
   const handleDownload = useCallback(async () => {
     if (!currentFile) return;
-    if (onDownload) {
-      await onDownload(currentFile);
-      return;
-    }
-    // 与 useResolvedUrl 保持一致：本地文件 / inline URL / 不支持类型不走 loadFile
-    const canUseLoader = !!loadFile
-      && !currentFile.file
-      && !isInlineResourceUrl(currentFile.url)
-      && getFileType(currentFile) !== 'unsupported';
-    // resolvedUrl 回退成原始 URL 说明上次解析失败，此时不能直接下载原始 URL（混合内容 / 跨域）
-    const reusableUrl = canUseLoader && resolvedUrl && resolvedUrl !== currentFile.url
-      ? resolvedUrl
-      : '';
-    let tempRevoke: (() => void) | null = null;
-    try {
-      let downloadUrl = reusableUrl;
-      if (!downloadUrl && canUseLoader && loadFile) {
-        // 未解析或上次解析失败：重新走 loadFile（宿主代理 / 鉴权逻辑）
-        const resolved = resolveConsumableUrl(
-          await loadFile(currentFile, { signal: new AbortController().signal }),
-        );
-        downloadUrl = resolved.url;
-        tempRevoke = resolved.revoke;
-      }
-      await downloadFileWithFetcher(
-        downloadUrl || resolvedUrl || currentFile.url,
-        currentFile.name,
-        downloadFetcher,
-      );
-    } catch (err) {
-      console.error('[file-preview] download failed:', err);
-    } finally {
-      tempRevoke?.();
-    }
+    downloadAbortRef.current?.abort();
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    await downloadPreviewFile({
+      file: currentFile,
+      resolvedUrl,
+      loadFile,
+      fetcher: downloadFetcher,
+      onDownload,
+      signal: controller.signal,
+    });
   }, [currentFile, onDownload, loadFile, resolvedUrl, downloadFetcher]);
 
   // 错误边界捕获（渲染器抛出的未捕获异常）统一走事件通道
@@ -540,11 +519,7 @@ const FilePreviewContentInner: React.FC<FilePreviewContentInnerProps> = ({
                 }
 
                 // 从注册表查找匹配的渲染器
-                const rendererConfig =
-                  BUILTIN_RENDERERS.find((r) => r.fileType === fileType) ??
-                  (fileType === 'xls'
-                    ? BUILTIN_RENDERERS.find((r) => r.fileType === 'xlsx')
-                    : undefined);
+                const rendererConfig = BUILTIN_RENDERERS.find((r) => r.fileType === fileType);
 
                 if (rendererConfig) {
                   const RendererComponent = rendererConfig.component;

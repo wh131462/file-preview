@@ -160,3 +160,178 @@ test('localizes HTTP errors from both Blob and text requests', async () => {
     });
   }
 });
+
+test('createPreviewEventsChannel deduplicates, checks generations, unwraps errors and records duration', () => {
+  const errors = [];
+  const rendered = [];
+  let ctx = {
+    file: { id: 'f0', name: 'a.pdf', url: 'https://example.test/a.pdf', type: 'application/pdf' },
+    index: 0,
+    urls: ['https://example.test/a.pdf', 'blob:a'],
+  };
+
+  const channel = core.createPreviewEventsChannel({
+    getContext: () => ctx,
+    onError: (payload) => errors.push(payload),
+    onRendered: (payload) => rendered.push(payload),
+  });
+
+  // begin -> ready 记录耗时与文件类型，同一次加载去重
+  channel.reporter.begin('blob:a');
+  channel.reporter.ready();
+  channel.reporter.ready();
+  assert.equal(rendered.length, 1);
+  assert.equal(rendered[0].fileType, 'pdf');
+  assert.equal(typeof rendered[0].durationMs, 'number');
+
+  // PreviewRequestError 解包原始异常，且同一加载仅派发一次
+  const rawErr = new Error('boom');
+  channel.reporter.error(new core.PreviewRequestError(rawErr));
+  channel.reporter.error(new Error('second'));
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].error, rawErr);
+  assert.equal(errors[0].stage, 'request');
+
+  // reportRequestError 仅接收匹配当前文件原始 URL 的请求失败
+  channel.reportRequestError('https://example.test/other.pdf', new Error('stale-url'));
+  assert.equal(errors.length, 1);
+
+  // 切换文件 + reset 后允许新文件再次上报，旧代次迟到回调被丢弃
+  channel.reporter.begin('https://example.test/a.pdf');
+  ctx = {
+    file: { id: 'f1', name: 'b.png', url: 'https://example.test/b.png', type: 'image/png' },
+    index: 1,
+    urls: ['https://example.test/b.png'],
+  };
+  channel.reset();
+  // begun 仍停留在 index 0：迟到的 error/ready 必须忽略
+  channel.reporter.error(new Error('late-error'));
+  channel.reporter.ready();
+  assert.equal(errors.length, 1);
+  assert.equal(rendered.length, 1);
+
+  channel.reportRequestError('https://example.test/b.png', new Error('b-failed'));
+  assert.equal(errors.length, 2);
+  assert.equal(errors[1].index, 1);
+  assert.equal(errors[1].stage, 'request');
+});
+
+test('navigation helpers handle bounds, loop mode and modal/embed keyboard actions', () => {
+  assert.equal(core.getPreviousIndex(0, 3, false), null);
+  assert.equal(core.getPreviousIndex(0, 3, true), 2);
+  assert.equal(core.getPreviousIndex(2, 3, false), 1);
+  assert.equal(core.getPreviousIndex(0, 1, true), null);
+
+  assert.equal(core.getNextIndex(2, 3, false), null);
+  assert.equal(core.getNextIndex(2, 3, true), 0);
+  assert.equal(core.getNextIndex(1, 3, false), 2);
+  assert.equal(core.getNextIndex(0, 1, true), null);
+
+  assert.deepEqual(
+    core.resolveKeyboardNavAction('Escape', { mode: 'modal', currentIndex: 0, totalFiles: 2 }),
+    { type: 'close' },
+  );
+  assert.equal(
+    core.resolveKeyboardNavAction('Escape', { mode: 'embed', currentIndex: 0, totalFiles: 2 }),
+    null,
+  );
+  assert.deepEqual(
+    core.resolveKeyboardNavAction('Home', { mode: 'embed', currentIndex: 2, totalFiles: 4 }),
+    { type: 'navigate', index: 0 },
+  );
+  assert.equal(
+    core.resolveKeyboardNavAction('Home', { mode: 'embed', currentIndex: 0, totalFiles: 4 }),
+    null,
+  );
+  assert.deepEqual(
+    core.resolveKeyboardNavAction('End', { mode: 'modal', currentIndex: 1, totalFiles: 4 }),
+    { type: 'navigate', index: 3 },
+  );
+});
+
+test('imageViewportController manages zoom, rotation, fit, clamp, drag and pinch origin', () => {
+  const ctrl = core.createImageViewportController({ resetRotationOnFit: true });
+  const container = {
+    clientWidth: 400,
+    clientHeight: 300,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+  };
+
+  ctrl.setNaturalSize(800, 600, container);
+  assert.equal(ctrl.getState().zoom, 0.5);
+  assert.deepEqual(ctrl.getState().position, { x: 0, y: 0 });
+
+  ctrl.rotateRight();
+  assert.equal(ctrl.getState().rotation, 90);
+  ctrl.rotateLeft();
+  ctrl.rotateLeft();
+  assert.equal(ctrl.getState().rotation, 270);
+
+  ctrl.fitToContainer(container);
+  assert.equal(ctrl.getState().rotation, 0);
+
+  for (let i = 0; i < 120; i++) ctrl.zoomIn();
+  assert.equal(ctrl.getState().zoom, core.IMAGE_MAX_ZOOM);
+  for (let i = 0; i < 200; i++) ctrl.zoomOut();
+  assert.equal(ctrl.getState().zoom, core.IMAGE_MIN_ZOOM);
+
+  ctrl.originalSize();
+  assert.equal(ctrl.getState().zoom, 1);
+
+  // 鼠标左键拖拽与边界限制
+  ctrl.handleMouseDown({ button: 0, clientX: 100, clientY: 100 });
+  assert.equal(ctrl.getState().isDragging, true);
+  ctrl.handleMouseMove({ clientX: 5000, clientY: 5000 }, container);
+  const clamped = ctrl.getState().position;
+  assert.ok(clamped.x > 0 && clamped.x < 5000);
+  assert.ok(clamped.y > 0 && clamped.y < 5000);
+  ctrl.handleMouseUp();
+  assert.equal(ctrl.getState().isDragging, false);
+
+  // 双指缩放原点：在容器中心右侧 (300, 150) 捏合放大 2 倍，初始位置在 (0, 0)
+  ctrl.originalSize();
+  ctrl.handleTouchStart({
+    touches: [
+      { clientX: 250, clientY: 150 },
+      { clientX: 350, clientY: 150 },
+    ],
+  });
+  ctrl.handleTouchMove(
+    {
+      touches: [
+        { clientX: 200, clientY: 150 },
+        { clientX: 400, clientY: 150 },
+      ],
+    },
+    container,
+  );
+  assert.equal(ctrl.getState().zoom, 2);
+  // centerX = 300 - 200 = 100; pos.x = 100 - 2 * (100 - 0) = -100
+  assert.deepEqual(ctrl.getState().position, { x: -100, y: 0 });
+  ctrl.handleTouchEnd();
+});
+
+test('pdf outline helpers escape HTML entities and find active outline item', () => {
+  assert.equal(
+    core.escapeHtmlText('<script>"alert" & \'xss\'</script>'),
+    '&lt;script&gt;&quot;alert&quot; &amp; &#39;xss&#39;&lt;/script&gt;',
+  );
+
+  const html = core.renderPdfOutlineHtml(
+    [{ title: '1. <Intro> & "Overview"', dest: ['ref', { name: 'XYZ' }] }],
+    '1. <Intro> & "Overview"-0-0',
+    'vfp',
+  );
+  assert.doesNotMatch(html, /<Intro>/);
+  assert.match(html, /vfp-bg-surface-2/);
+  assert.match(html, /data-outline-dest="\[&quot;ref&quot;,\{&quot;name&quot;:&quot;XYZ&quot;\}\]"/);
+
+  const map = new Map([
+    ['ch1-0-0', 1],
+    ['ch2-1-0', 5],
+    ['ch3-2-0', 10],
+  ]);
+  assert.equal(core.findActiveOutlineKey(map, 4), 'ch1-0-0');
+  assert.equal(core.findActiveOutlineKey(map, 5), 'ch2-1-0');
+  assert.equal(core.findActiveOutlineKey(map, 12), 'ch3-2-0');
+});

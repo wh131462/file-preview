@@ -31,6 +31,18 @@ const requiredCoreExports = [
   'getSheetNames',
   'resolveSheetIndex',
   'buildSheetState',
+  'createPreviewEventsChannel',
+  'getPreviousIndex',
+  'getNextIndex',
+  'resolveKeyboardNavAction',
+  'downloadPreviewFile',
+  'createImageViewportController',
+  'getImageTransformCss',
+  'createImageDecodeController',
+  'createPdfDocumentController',
+  'renderPdfOutlineHtml',
+  'escapeHtmlText',
+  'findActiveOutlineKey',
 ];
 
 const requiredFrameworkTypes = [
